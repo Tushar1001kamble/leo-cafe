@@ -1,0 +1,40 @@
+import Link from 'next/link';
+import { requireMember } from '@/lib/auth';
+import { dateTime } from '@/lib/format';
+import { emailReady, whatsappReady } from '@/lib/messages';
+
+export default async function Dashboard() {
+  const { db } = await requireMember();
+  const week = new Date(Date.now() - 7 * 864e5).toISOString();
+  const rows = { count: 'exact', head: true } as const;
+  const [total, fresh, consent, issued, used, sent, tested, next, settings] = await Promise.all([
+    db.from('customers').select('*', rows), db.from('customers').select('*', rows).gte('created_at', week), db.from('customers').select('*', rows).eq('marketing_opt_in', true),
+    db.from('coupons').select('*', rows), db.from('coupons').select('*', rows).not('redeemed_at', 'is', null),
+    db.from('message_logs').select('*', rows).in('status', ['sent', 'delivered']), db.from('message_logs').select('*', rows).eq('status', 'test'),
+    db.from('campaigns').select('id, name, next_run_at').eq('enabled', true).order('next_run_at').limit(5),
+    db.from('settings').select('address, phone, hours, test_mode').single()]);
+  const s = settings.data;
+  const todo = [
+    !s?.address && ['Add the cafe address', '/admin/settings'], !s?.phone && ['Add a phone number', '/admin/settings'],
+    !(s?.hours as unknown[])?.length && ['Set opening hours', '/admin/settings'],
+    !whatsappReady() && ['WhatsApp is not connected (see README)', null], !emailReady() && ['Email is not connected (see README)', null],
+    s?.test_mode && ['Test mode is on: messages are logged, not sent', '/admin/settings'],
+  ].filter(Boolean) as [string, string | null][];
+  const Stat = ({ n, label, note }: { n: number | null; label: string; note: string }) => (
+    <div className="border-t-2 border-espresso pt-3"><p className="font-display text-5xl tabular-nums">{n ?? 0}</p><p className="mt-2 font-medium">{label}</p><p className="text-mocha">{note}</p></div>);
+  return (
+    <>
+      <h1 className="text-4xl">Dashboard</h1>
+      <div className="mt-8 grid grid-cols-2 gap-x-6 gap-y-9 lg:grid-cols-4">
+        <Stat n={total.count} label="Customers" note={`${consent.count ?? 0} get offers`} /><Stat n={fresh.count} label="New this week" note="Last 7 days" />
+        <Stat n={issued.count} label="Coupons issued" note={`${used.count ?? 0} used`} /><Stat n={sent.count} label="Messages sent" note={`${tested.count ?? 0} logged in test mode`} />
+      </div>
+      <div className="mt-12 grid gap-10 lg:grid-cols-2">
+        <section><h2 className="mb-3 text-2xl">Going out next</h2>
+          {next.data?.length ? <ul>{next.data.map(c => <li key={c.id} className="flex flex-wrap justify-between gap-x-4 border-b border-line py-3"><Link className="link" href={`/admin/campaigns/${c.id}`}>{c.name}</Link><span>{c.next_run_at && dateTime(c.next_run_at)}</span></li>)}</ul>
+            : <p>No campaigns are switched on. <Link className="link" href="/admin/campaigns">Choose some</Link></p>}</section>
+        {todo.length > 0 && <section><h2 className="mb-3 text-2xl">Before you open</h2><ul>{todo.map(([t, href]) => <li key={t} className="border-b border-line py-3">{href ? <Link className="link" href={href}>{t}</Link> : t}</li>)}</ul></section>}
+      </div>
+    </>
+  );
+}
