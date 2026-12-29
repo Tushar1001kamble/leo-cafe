@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import { ActionForm } from '@/components/admin';
 import { WhatsAppSetup } from '@/components/whatsapp-setup';
 import { requireMember } from '@/lib/auth';
-import { emailReady, getConnections, whatsappReady } from '@/lib/connections';
+import { emailReady, getConnections, whatsappReady, type Connections } from '@/lib/connections';
 import { siteUrl } from '@/lib/site';
 import { disconnect, saveEmail, saveWhatsApp, sendTest } from '../../actions';
 
@@ -11,9 +11,9 @@ const Key = ({ name, label, hint, saved, value, ...rest }: { name: string; label
   <div><label className="label" htmlFor={name}>{label}</label>
     <input className="input" id={name} name={name} defaultValue={value} placeholder={saved ? 'Saved. Type to replace' : undefined} autoComplete="off" spellCheck={false} {...rest} />{hint && <p className="hint">{hint}</p>}</div>;
 
-export default async function Connections() {
-  await requireMember();
-  const [c, site] = await Promise.all([getConnections(), siteUrl()]);
+export default async function ConnectionsPage() {
+  const { member } = await requireMember('look');
+  const [c, site] = await Promise.all([member.role === 'owner' ? getConnections() : {}, siteUrl()]) as [Connections, string];
   // Secret values stay on the server: the page only learns whether they are saved.
   const secret = (name: 'WHATSAPP_TOKEN' | 'WHATSAPP_APP_SECRET' | 'RESEND_API_KEY' | 'RESEND_WEBHOOK_SECRET') => ({ name, type: 'password', autoComplete: 'new-password', saved: !!c[name] });
   const wa = whatsappReady(c), mail = emailReady(c);

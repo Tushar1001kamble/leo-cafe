@@ -2,18 +2,19 @@ import Link from 'next/link';
 import { requireMember } from '@/lib/auth';
 import { dateTime } from '@/lib/format';
 import type { Photos } from '@/lib/site';
-import { emailReady, getConnections, whatsappReady } from '@/lib/connections';
+import { emailReady, getConnections, whatsappReady, type Connections } from '@/lib/connections';
 
 export default async function Dashboard() {
-  const { db } = await requireMember();
+  const { db, member } = await requireMember('look');
   const week = new Date(Date.now() - 7 * 864e5).toISOString();
+  const viewer = member.role === 'viewer'; // real sign-ups and made-up ones are never counted together
   const rows = { count: 'exact', head: true } as const;
   const [total, fresh, consent, issued, used, sent, tested, next, settings, connections] = await Promise.all([
-    db.from('customers').select('*', rows), db.from('customers').select('*', rows).gte('created_at', week), db.from('customers').select('*', rows).eq('marketing_opt_in', true),
-    db.from('coupons').select('*', rows), db.from('coupons').select('*', rows).not('redeemed_at', 'is', null),
-    db.from('message_logs').select('*', rows).in('status', ['sent', 'delivered']), db.from('message_logs').select('*', rows).eq('status', 'test'),
+    db.from('customers').select('*', rows).eq('is_demo', viewer), db.from('customers').select('*', rows).eq('is_demo', viewer).gte('created_at', week), db.from('customers').select('*', rows).eq('is_demo', viewer).eq('marketing_opt_in', true),
+    db.from('coupons').select('*, customers!inner (is_demo)', rows).eq('customers.is_demo', viewer), db.from('coupons').select('*, customers!inner (is_demo)', rows).eq('customers.is_demo', viewer).not('redeemed_at', 'is', null),
+    db.from('message_logs').select('*, customers!inner (is_demo)', rows).eq('customers.is_demo', viewer).in('status', ['sent', 'delivered']), db.from('message_logs').select('*, customers!inner (is_demo)', rows).eq('customers.is_demo', viewer).eq('status', 'test'),
     db.from('campaigns').select('id, name, next_run_at').eq('enabled', true).order('next_run_at').limit(5),
-    db.from('settings').select('address, phone, hours, photos, test_mode').single(), getConnections()]);
+    db.from('settings').select('address, phone, hours, photos, test_mode').single(), viewer ? {} as Connections : getConnections()]);
   const s = settings.data;
   const todo = [
     !s?.address && ['Add the cafe address', '/admin/settings'], !s?.phone && ['Add a phone number', '/admin/settings'],
@@ -35,7 +36,7 @@ export default async function Dashboard() {
         <section><h2 className="mb-3 text-2xl">Going out next</h2>
           {next.data?.length ? <ul>{next.data.map(c => <li key={c.id} className="flex flex-wrap justify-between gap-x-4 border-b border-line py-3"><Link className="link" href={`/admin/campaigns/${c.id}`}>{c.name}</Link><span>{c.next_run_at && dateTime(c.next_run_at)}</span></li>)}</ul>
             : <p>No campaigns are switched on. <Link className="link" href="/admin/campaigns">Choose some</Link></p>}</section>
-        {todo.length > 0 && <section><h2 className="mb-3 text-2xl">Before you open</h2><ul>{todo.map(([t, href]) => <li key={t} className="border-b border-line py-3"><Link className="link" href={href}>{t}</Link></li>)}</ul></section>}
+        {!viewer && todo.length > 0 && <section><h2 className="mb-3 text-2xl">Before you open</h2><ul>{todo.map(([t, href]) => <li key={t} className="border-b border-line py-3"><Link className="link" href={href}>{t}</Link></li>)}</ul></section>}
       </div>
     </>
   );

@@ -4,7 +4,7 @@ import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import type { z } from 'zod';
 import type { Result } from '@/components/admin';
-import { requireMember } from '@/lib/auth';
+import { getMember, requireMember } from '@/lib/auth';
 import { getConnections, setConnection, setUpWhatsApp, type ConnectionName, type Step } from '@/lib/connections';
 import { today } from '@/lib/format';
 import { sendSample } from '@/lib/messages';
@@ -29,6 +29,25 @@ export async function signIn(_: Result, form: FormData): Promise<Result> {
   if (!m) { await db.auth.signOut(); return { error: 'That email and password do not match.' }; }
   redirect(m.role === 'owner' ? '/admin' : '/admin/coupons');
 }
+const DEMO = 'demo-visitor@example.com';
+/** Signs a visitor in to the look-only demo. There is no password: the server makes a one-time token. */
+export async function tryDemo() {
+  if (await getMember()) redirect('/admin'); // the owner keeps their own login
+  const db = serviceDb();
+  const { data: s } = await db.from('settings').select('demo_since').single();
+  if (!s?.demo_since || await tooMany('demo', 30, 600)) redirect('/admin/login');
+  const { data: seat } = await db.from('admin_users').select('user_id').eq('role', 'viewer').limit(1).maybeSingle();
+  if (!seat) {
+    const { data } = await db.auth.admin.createUser({ email: DEMO, email_confirm: true });
+    if (data.user) await db.from('admin_users').insert({ user_id: data.user.id, email: DEMO, role: 'viewer' });
+  }
+  let ok = false;
+  for (let i = 0; i < 3 && !ok; i++) { // a second visitor at the same moment can use up the token
+    const { data } = await db.auth.admin.generateLink({ type: 'magiclink', email: DEMO });
+    if (data.properties) ok = !(await (await userDb()).auth.verifyOtp({ token_hash: data.properties.hashed_token, type: 'magiclink' })).error;
+  }
+  redirect(ok ? '/admin' : '/admin/login');
+}
 /** Creates the first owner. Needs the one-time code, and stops working once an owner exists. */
 export async function createFirstOwner(_: Result, form: FormData): Promise<Result> {
   if (await tooMany('setup', 10, 900)) return { error: 'Too many tries. Wait 15 minutes and try again.' };
@@ -47,8 +66,10 @@ export async function createFirstOwner(_: Result, form: FormData): Promise<Resul
   redirect(e ? '/admin/login' : '/admin');
 }
 export async function signOut() {
-  await (await userDb()).auth.signOut();
-  redirect('/admin/login');
+  const viewer = (await getMember())?.role === 'viewer';
+  // Every demo visitor shares one account, so leaving must not sign the others out.
+  await (await userDb()).auth.signOut({ scope: viewer ? 'local' : 'global' });
+  redirect(viewer ? '/' : '/admin/login');
 }
 
 // Photos ----------------------------------------------------------------------
@@ -116,10 +137,11 @@ export async function deleteCustomer(_: Result, form: FormData): Promise<Result>
 // Coupons (owner and staff) ---------------------------------------------------
 export type Coupon = { status: 'valid' | 'used' | 'expired' | 'not_found' | 'redeemed'; code: string; name: string; offer: string; percent: number; min_order: number; expires_at: string; redeemed_at: string | null };
 export async function lookUpCoupon(input: string, redeem: boolean): Promise<Coupon | { error: string }> {
-  const { db } = await requireMember('staff');
+  const { db } = await requireMember('coupons');
   const code = normaliseCode(input);
   if (!code) return { error: 'Codes look like LEO-7K4P. Check it and try again.' };
   const { data, error } = await db.rpc(redeem ? 'redeem_coupon' : 'check_coupon', { p_code: code });
+  if (error?.message === 'sample coupon') return { error: 'That one belongs to a made-up customer. Claim your own code on the offer page and use it here.' };
   if (error) { console.error('Coupon:', error.message); return { error: 'The code could not be checked. Please try again.' }; }
   return data as unknown as Coupon;
 }
@@ -168,8 +190,12 @@ export async function saveSettings(_: Result, form: FormData): Promise<Result> {
   const { db } = await requireMember();
   const s = read(settingsSchema, form);
   if (!s.success) return { error: firstError(s.error) };
-  const { error } = await db.from('settings').update(s.data).eq('id', 1);
+  const { demo, ...data } = s.data;
+  const { data: old, error: e } = await db.from('settings').select('demo_since').single();
+  if (e) return oops(e);
+  const { error } = await db.from('settings').update({ ...data, demo_since: demo ? old.demo_since ?? new Date().toISOString() : null }).eq('id', 1);
   if (error) return oops(error);
+  if (demo !== !!old.demo_since) { const r = await serviceDb().rpc('refresh_demo'); if (r.error) return oops(r.error); }
   refreshSite(); return { ok: 'Saved' };
 }
 export async function saveHours(_: Result, form: FormData): Promise<Result> {

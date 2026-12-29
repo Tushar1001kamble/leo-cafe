@@ -8,11 +8,13 @@ import { deleteCustomer } from '../../actions';
 export const metadata: Metadata = { title: 'Customers' };
 const SIZE = 50;
 export default async function Customers({ searchParams }: { searchParams: Promise<{ q?: string; show?: string; page?: string }> }) {
-  const { db } = await requireMember();
+  const { db, member } = await requireMember('look');
   const { q = '', show = '', page: pageText } = await searchParams;
   const page = Math.max(1, Math.min(9999, Math.trunc(Number(pageText)) || 1));
   let query = db.from('customers').select('*, consents (granted, wording, source, created_at), coupons (code, redeemed_at)', { count: 'exact' })
     .order('created_at', { ascending: false }).order('id').order('created_at', { referencedTable: 'consents', ascending: false }).range((page - 1) * SIZE, page * SIZE - 1);
+  // The owner's list and sheet hold real sign-ups; made-up demo customers are a separate view.
+  query = query.eq('is_demo', member.role === 'viewer' || show === 'sample');
   const text = String(q).replace(/[^\p{L}\p{M}\p{N}@.+\s-]/gu, '').trim(); // nothing that means something in a filter
   if (text) {
     const digits = text.replace(/\D/g, '');
@@ -26,10 +28,10 @@ export default async function Customers({ searchParams }: { searchParams: Promis
   const to = (n: number) => `/admin/customers?${new URLSearchParams({ q, show, page: String(n) })}`;
   return (
     <>
-      <div className="flex flex-wrap items-center justify-between gap-4"><h1 className="text-4xl">Customers</h1><a href="/admin/customers/export" className="btn-quiet" download>Export CSV</a></div>
+      <div className="flex flex-wrap items-center justify-between gap-4"><h1 className="text-4xl">Customers</h1><a href="/admin/customers/export" className="btn-quiet" download>Download sheet</a></div>
       <form className="mt-6 flex flex-wrap gap-3">
         <input className="input max-w-xs" type="search" name="q" defaultValue={q} placeholder="Name, phone or email" aria-label="Search customers" />
-        <select className="input w-auto" name="show" defaultValue={show} aria-label="Filter"><option value="">Everyone</option><option value="yes">Gets offers</option><option value="no">No offers</option><option value="new">New this week</option><option value="birthday">Birthday this month</option></select>
+        <select className="input w-auto" name="show" defaultValue={show} aria-label="Filter"><option value="">Everyone</option><option value="yes">Gets offers</option><option value="no">No offers</option><option value="new">New this week</option><option value="birthday">Birthday this month</option>{member.role === 'owner' && <option value="sample">Made-up demo customers</option>}</select>
         <button className="btn-quiet">Search</button>
       </form>
       <p className="mt-5 text-mocha">{error ? 'The list could not be loaded. Try again.' : `${count} ${count === 1 ? 'customer' : 'customers'}`}</p>

@@ -1,10 +1,13 @@
 'use server';
+import { TEMPLATES } from '@/lib/connections';
+import { date } from '@/lib/format';
 import { formTokenOk, tooMany } from '@/lib/request';
+import { getSite } from '@/lib/site';
 import { serviceDb } from '@/lib/supabase';
 import { CONSENT, claimSchema, firstError } from '@/lib/validate';
 
 export type Coupon = { name: string; code: string; percent: number; min_order: number; expires_at: string };
-export type Claim = { coupon: Coupon } | { exists: true } | { error: string; field?: string };
+export type Claim = { coupon: Coupon; message?: string } | { exists: true } | { error: string; field?: string };
 
 export async function claimOffer(form: FormData): Promise<Claim> {
   // Two traps for bots: a field people cannot see, and a signed time stamp.
@@ -20,5 +23,8 @@ export async function claimOffer(form: FormData): Promise<Claim> {
   });
   if (error) { console.error('Offer sign-up failed:', error.message); return { error: 'Something went wrong. Please try again.' }; }
   const r = data as unknown as { status: string } & Omit<Coupon, 'name'>;
-  return r.status === 'ok' ? { coupon: { name: v.name, code: r.code, percent: r.percent, min_order: r.min_order, expires_at: r.expires_at } } : { exists: true };
+  if (r.status !== 'ok') return { exists: true };
+  const values = [v.name.split(/\s+/)[0], `${r.percent}% off`, r.code, date(r.expires_at)];
+  const demo = (await getSite()).demo; // the demo shows the WhatsApp message instead of sending it
+  return { ...(demo && v.consent && { message: TEMPLATES.leo_welcome.text.replace(/\{\{(\d)\}\}/g, (_, n) => values[n - 1]) }), coupon: { name: v.name, code: r.code, percent: r.percent, min_order: r.min_order, expires_at: r.expires_at } };
 }

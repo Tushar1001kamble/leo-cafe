@@ -6,7 +6,7 @@ import { siteUrl } from '@/lib/site';
 
 export const metadata: Metadata = { title: 'QR code' };
 export default async function Qr() {
-  await requireMember();
+  await requireMember('look');
   const address = await siteUrl(), here = (await headers()).get('host');
   const differs = new URL(address).host !== here;
   return (

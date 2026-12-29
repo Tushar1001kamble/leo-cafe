@@ -8,7 +8,7 @@ import { deleteProduct, saveProduct } from '../../../actions';
 
 export const metadata: Metadata = { title: 'Edit product' };
 export default async function EditProduct({ params }: { params: Promise<{ id: string }> }) {
-  const { db } = await requireMember();
+  const { db } = await requireMember('look');
   const { id } = await params;
   const [{ data: cats }, found] = await Promise.all([db.from('categories').select('id, name').order('sort'), id === 'new' ? null : db.from('products').select('*').eq('id', id).maybeSingle()]);
   const p = found?.data;

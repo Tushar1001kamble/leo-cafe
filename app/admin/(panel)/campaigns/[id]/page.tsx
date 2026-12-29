@@ -9,7 +9,7 @@ import { deleteCampaign } from '../../../actions';
 
 export const metadata: Metadata = { title: 'Edit campaign' };
 export default async function EditCampaign({ params }: { params: Promise<{ id: string }> }) {
-  const { db } = await requireMember();
+  const { db } = await requireMember('look');
   const { id } = await params;
   const c = id === 'new' ? null : (await db.from('campaigns').select('*').eq('id', id).maybeSingle()).data;
   if (id !== 'new' && !c) notFound();

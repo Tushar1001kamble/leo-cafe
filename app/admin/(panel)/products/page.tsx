@@ -10,7 +10,7 @@ import { toggleProduct } from '../../actions';
 
 export const metadata: Metadata = { title: 'Products' };
 export default async function Products() {
-  await requireMember();
+  await requireMember('look');
   const menu = await getMenu();
   return (
     <>

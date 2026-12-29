@@ -27,7 +27,7 @@ export async function reset() {
   await q("update public.settings set site_url = ''");
   await q('update public.settings set test_mode = false, weekly_cap = 1, discount_percent = 25, coupon_days = 30');
 }
-export async function login(role: 'owner' | 'staff') {
+export async function login(role: 'owner' | 'staff' | 'viewer') {
   const email = `test-${role}@example.com`, password = 'local-test-password';
   const { data } = await service.auth.admin.createUser({ email, password, email_confirm: true });
   if (data.user) await q('insert into public.admin_users (user_id, email, role) values ($1, $2, $3)', data.user.id, email, role);

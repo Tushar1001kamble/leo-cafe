@@ -1,10 +1,36 @@
 # Leo Cafe
 
-A website for the cafe, a QR code offer, and automatic WhatsApp and email messages.
+A cafe website with a QR code offer, a coupon system and automatic WhatsApp and email messages. This is a concept project for a portfolio. Leo Cafe is not a real cafe.
 
-- Public pages: `/`, `/menu`, `/about`, `/contact`, `/privacy`
-- The page behind the QR code: `/offer`
-- Owner and staff: `/admin`
+**[See it live](https://leo-cafe-nu.vercel.app)** · [How it works](https://leo-cafe-nu.vercel.app/how-it-works) · Press **Try the admin** at the top of the site to look around the owner's side without an account.
+
+![Home page with a turning pizza and a steaming cup](docs/home.png)
+
+| Claim the offer | Get a coupon |
+|---|---|
+| <img src="docs/offer.png" width="280" alt="Offer form on a phone"> | <img src="docs/coupon.png" width="280" alt="Coupon on a phone"> |
+
+![Admin dashboard with made-up customers](docs/admin.png)
+
+## How it fits together
+
+```mermaid
+flowchart LR
+  A[Customer scans QR code] --> B[Offer form]
+  B --> C[(Postgres: customer, consent, coupon)]
+  C --> D[Coupon on screen]
+  D --> E[Staff redeem it once]
+  F[Timer, every minute] --> G{Offer due and customer agreed?}
+  C --> G
+  G -->|yes| H[WhatsApp]
+  H -->|fails| I[Email]
+  H -->|replies STOP| C
+```
+
+- **Public pages:** `/`, `/menu`, `/about`, `/contact`, `/privacy`, and `/offer` behind the QR code. Customers never need an account.
+- **Admin:** `/admin` for the owner, coupon-only access for staff, and a look-only demo for visitors.
+- **Rules live in the database:** one welcome offer per number, a coupon works once, and offers go only to people who agreed.
+- **Demo privacy:** the database lets demo visitors read made-up customers only. Real sign-ups stay visible to the owner alone.
 
 Built with Next.js, Supabase, WhatsApp Cloud API and Resend. How to run the cafe day to day is in [OWNER-GUIDE.md](OWNER-GUIDE.md).
 
@@ -95,6 +121,10 @@ Keys saved in the admin panel are encrypted in Supabase Vault and are never show
 2. In **Settings**, untick **Test mode**.
 3. Sign up with a second number of your own and check that the message arrives. Reply STOP and check that **Customers** shows "No offers".
 4. Switch on the campaigns you want.
+
+## Portfolio demo
+
+**Settings > Portfolio demo** switches the demo notice, the "How it works" page, look-only admin access and 40 made-up customers on or off. The made-up customers are rebuilt every night so the dates stay recent. Turn it off for a real cafe.
 
 ## Tests
 

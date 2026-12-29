@@ -1,17 +1,24 @@
 'use client';
-import { startTransition, useActionState, useRef, useState } from 'react';
+import { createContext, startTransition, useActionState, useContext, useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 
 export type Result = { ok?: string; error?: string } | null;
 export type Action = (prev: Result, form: FormData) => Promise<Result>;
 
+/** True for demo visitors. The server and the database refuse their changes anyway; this explains why. */
+export const ReadOnly = createContext(false);
+export const LookOnly = ({ on, children }: { on: boolean; children: React.ReactNode }) => <ReadOnly.Provider value={on}>{children}</ReadOnly.Provider>;
+export const LOOK_ONLY = 'This is a demo, so changes are switched off.';
+
 /** A form that keeps what was typed when something is wrong, and says what happened. */
 export function ActionForm({ action, children, submit = 'Save', className = 'space-y-5', confirm: ask, quiet, reset }: {
   action: Action; children?: React.ReactNode; submit?: string; className?: string; confirm?: string; quiet?: boolean; reset?: boolean;
 }) {
   const ref = useRef<HTMLFormElement>(null);
+  const readOnly = useContext(ReadOnly);
   const [state, run, pending] = useActionState<Result, FormData>(async (prev, fd) => {
+    if (readOnly) return { error: LOOK_ONLY };
     const r = await action(prev, fd);
     if (reset && r?.ok) ref.current?.reset();
     return r;
@@ -19,7 +26,7 @@ export function ActionForm({ action, children, submit = 'Save', className = 'spa
   return (
     <form ref={ref} className={className} onSubmit={e => {
       e.preventDefault();
-      if (ask && !window.confirm(ask)) return;
+      if (ask && !readOnly && !window.confirm(ask)) return;
       const fd = new FormData(e.currentTarget);
       startTransition(() => run(fd));
     }}>
@@ -34,7 +41,8 @@ export function ActionForm({ action, children, submit = 'Save', className = 'spa
 
 /** On/off switch that saves at once. */
 export function Toggle({ action, id, on, label, field }: { action: Action; id: string; on: boolean; label: string; field?: string }) {
-  const [state, run, pending] = useActionState<Result, FormData>(action, null);
+  const readOnly = useContext(ReadOnly);
+  const [state, run, pending] = useActionState<Result, FormData>(async (prev, fd) => (readOnly ? { error: LOOK_ONLY } : action(prev, fd)), null);
   return (
     <form action={run} className="inline-flex flex-wrap items-center gap-2">
       <input type="hidden" name="id" value={id} /><input type="hidden" name="value" value={String(!on)} />{field && <input type="hidden" name="field" value={field} />}

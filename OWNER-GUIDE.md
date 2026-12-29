@@ -26,6 +26,8 @@ Sign in at **your-address/admin**. It works on a phone.
 
 **Test mode.** While it is on, messages are only listed under Messages. Nobody receives them. Turn it off in Settings when WhatsApp or email is connected.
 
+**Get your customer list as a sheet.** Customers > **Download sheet**. It opens in Excel or Google Sheets with every name, number, email, birthday, consent and coupon. Only message people marked "Yes" under Gets offers, and keep the file private.
+
 **If a customer wants messages to stop.** They reply STOP, or press Unsubscribe in the email. It happens on its own.
 
 **If a customer wants their data deleted.** Customers > search > open the name > Delete this customer's data. This cannot be undone.

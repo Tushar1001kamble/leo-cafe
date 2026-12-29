@@ -28,7 +28,7 @@ export function Menu({ menu }: { menu: MenuCategory[] }) {
         {shown.map(c => (
           <section key={c.id} className="mt-12">
             <h2 className="mb-6 text-3xl sm:text-4xl">{c.name}</h2>
-            <div className="grid gap-x-6 gap-y-10 sm:grid-cols-2 lg:grid-cols-4">{c.products.map(p => <ProductCard key={p.id} p={p} art={artFor(c.name)} />)}</div>
+            <div className="grid gap-x-6 gap-y-10 sm:grid-cols-2 lg:grid-cols-4">{c.products.map(p => <ProductCard key={p.id} p={p} art={artFor(c.name, p.name)} />)}</div>
           </section>))}
         {!shown.length && <p className="mt-16 text-lg">Nothing on the menu matches that. <button className="link" onClick={() => { setText(''); setCat(0); setVeg(false); }}>Show everything</button></p>}
       </div>

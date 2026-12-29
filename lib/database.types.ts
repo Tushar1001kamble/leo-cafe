@@ -119,14 +119,14 @@ isOneToOne: false
                   ]
                 },"customers": {
                   Row: {
-                    "birth_day": number | null,"birth_month": number | null,"created_at": string,"email": string | null,"id": string,"marketing_opt_in": boolean,"name": string,"phone": string,"unsubscribe_token": string
+                    "birth_day": number | null,"birth_month": number | null,"created_at": string,"email": string | null,"id": string,"is_demo": boolean,"marketing_opt_in": boolean,"name": string,"phone": string,"unsubscribe_token": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "birth_day"?: number | null,"birth_month"?: number | null,"created_at"?: string,"email"?: string | null,"id"?: string,"marketing_opt_in"?: boolean,"name": string,"phone": string,"unsubscribe_token"?: string
+                    "birth_day"?: number | null,"birth_month"?: number | null,"created_at"?: string,"email"?: string | null,"id"?: string,"is_demo"?: boolean,"marketing_opt_in"?: boolean,"name": string,"phone": string,"unsubscribe_token"?: string
                   }
                   Update: {
-                    "birth_day"?: number | null,"birth_month"?: number | null,"created_at"?: string,"email"?: string | null,"id"?: string,"marketing_opt_in"?: boolean,"name"?: string,"phone"?: string,"unsubscribe_token"?: string
+                    "birth_day"?: number | null,"birth_month"?: number | null,"created_at"?: string,"email"?: string | null,"id"?: string,"is_demo"?: boolean,"marketing_opt_in"?: boolean,"name"?: string,"phone"?: string,"unsubscribe_token"?: string
                   }
                   Relationships: [
                     
@@ -205,14 +205,14 @@ isOneToOne: false
                   ]
                 },"settings": {
                   Row: {
-                    "address": string,"coupon_days": number,"discount_percent": number,"email": string,"facebook": string,"hours": NonNullable<Json>,"id": number,"instagram": string,"min_order": number,"phone": string,"photos": NonNullable<Json>,"site_url": string,"story": string,"test_mode": boolean,"weekly_cap": number,"whatsapp": string
+                    "address": string,"coupon_days": number,"demo_since": string | null,"discount_percent": number,"email": string,"facebook": string,"hours": NonNullable<Json>,"id": number,"instagram": string,"min_order": number,"phone": string,"photos": NonNullable<Json>,"site_url": string,"story": string,"test_mode": boolean,"weekly_cap": number,"whatsapp": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "address"?: string,"coupon_days"?: number,"discount_percent"?: number,"email"?: string,"facebook"?: string,"hours"?: NonNullable<Json>,"id"?: number,"instagram"?: string,"min_order"?: number,"phone"?: string,"photos"?: NonNullable<Json>,"site_url"?: string,"story"?: string,"test_mode"?: boolean,"weekly_cap"?: number,"whatsapp"?: string
+                    "address"?: string,"coupon_days"?: number,"demo_since"?: string | null,"discount_percent"?: number,"email"?: string,"facebook"?: string,"hours"?: NonNullable<Json>,"id"?: number,"instagram"?: string,"min_order"?: number,"phone"?: string,"photos"?: NonNullable<Json>,"site_url"?: string,"story"?: string,"test_mode"?: boolean,"weekly_cap"?: number,"whatsapp"?: string
                   }
                   Update: {
-                    "address"?: string,"coupon_days"?: number,"discount_percent"?: number,"email"?: string,"facebook"?: string,"hours"?: NonNullable<Json>,"id"?: number,"instagram"?: string,"min_order"?: number,"phone"?: string,"photos"?: NonNullable<Json>,"site_url"?: string,"story"?: string,"test_mode"?: boolean,"weekly_cap"?: number,"whatsapp"?: string
+                    "address"?: string,"coupon_days"?: number,"demo_since"?: string | null,"discount_percent"?: number,"email"?: string,"facebook"?: string,"hours"?: NonNullable<Json>,"id"?: number,"instagram"?: string,"min_order"?: number,"phone"?: string,"photos"?: NonNullable<Json>,"site_url"?: string,"story"?: string,"test_mode"?: boolean,"weekly_cap"?: number,"whatsapp"?: string
                   }
                   Relationships: [
                     
@@ -279,6 +279,12 @@ isOneToOne: false
 "is_role":
 { Args: { "roles": (string)[] }; Returns: boolean
                            },
+"is_sample":
+{ Args: { "p_customer": string }; Returns: boolean
+                           },
+"is_viewer":
+{ Args: Record<PropertyKey, never>; Returns: boolean
+                           },
 "ist":
 { Args: { "d": string,"t": string }; Returns: string
                            },
@@ -287,6 +293,9 @@ isOneToOne: false
                            },
 "redeem_coupon":
 { Args: { "p_code": string }; Returns: Json
+                           },
+"refresh_demo":
+{ Args: Record<PropertyKey, never>; Returns: undefined
                            },
 "set_connection":
 { Args: { "p_name": string,"p_value": string }; Returns: undefined

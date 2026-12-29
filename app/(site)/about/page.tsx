@@ -4,7 +4,7 @@ import { Photo, type Art } from '@/components/photo';
 import { getSite, photoUrl } from '@/lib/site';
 
 export const metadata: Metadata = { title: 'About' };
-const arts: Art[] = ['cafe', 'cup', 'dessert', 'tea', 'snack', 'cold'];
+const arts: Art[] = ['cafe', 'pizza', 'cup', 'dessert', 'tea', 'cold'];
 export default async function About() {
   const { story, photos } = await getSite();
   const gallery = photos.gallery ?? [];

@@ -11,7 +11,7 @@ const Field = ({ name, label, hint, ...rest }: { name: string; label: string; hi
   <div><label className="label" htmlFor={rest.id ?? name}>{label}</label><input className="input" id={name} name={name} {...rest} />{hint && <p className="hint">{hint}</p>}</div>;
 
 export default async function Settings() {
-  const { db, member } = await requireMember();
+  const { db, member } = await requireMember('look');
   const [{ data: s }, { data: team }] = await Promise.all([db.from('settings').select('*').single(), db.from('admin_users').select('user_id, email, role').order('created_at')]);
   const address = await siteUrl();
   if (!s) throw new Error('Settings could not be loaded');
@@ -31,6 +31,8 @@ export default async function Settings() {
           <label className="flex items-start gap-3"><input type="checkbox" className="check" name="test_mode" defaultChecked={s.test_mode} /><span>Test mode<span className="hint block">Messages are logged but never sent. Untick to go live.</span></span></label>
           <p className="mt-4"><Link className="link" href="/admin/connections">Connect WhatsApp and email</Link></p>
           <div className="mt-5 max-w-xs"><Field name="weekly_cap" label="Most offers per customer each week" type="number" min={1} max={7} required defaultValue={s.weekly_cap} hint="Birthday messages are always sent." /></div></section>
+        <section><h2>Portfolio demo</h2>
+          <label className="flex items-start gap-3"><input type="checkbox" className="check" name="demo" defaultChecked={!!s.demo_since} /><span>Let visitors look around<span className="hint block">Shows a demo notice, a “How it works” page and a “Try the admin” button. Visitors see 40 made-up customers, never real sign-ups, and cannot change anything. Turning it off removes the made-up customers.</span></span></label></section>
         <section><h2>Cafe details</h2><div className="space-y-5">
           <Field name="site_url" label="Website address" type="url" defaultValue={s.site_url} placeholder={address} hint="The QR code and email links open this address. If you change it, print new cards." />
           <div><label className="label" htmlFor="address">Address</label><textarea className="input" id="address" name="address" rows={2} maxLength={300} defaultValue={s.address} /></div>

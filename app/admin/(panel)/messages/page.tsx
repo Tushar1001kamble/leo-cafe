@@ -8,10 +8,10 @@ const statuses = ['queued', 'sent', 'delivered', 'failed', 'test', 'skipped'];
 const names: Record<string, string> = { sending: 'Sending', test: 'Test only', skipped: 'Cancelled' };
 const label = (s: string) => names[s] ?? s[0].toUpperCase() + s.slice(1);
 export default async function Messages({ searchParams }: { searchParams: Promise<{ status?: string; page?: string }> }) {
-  const { db } = await requireMember();
+  const { db, member } = await requireMember('look');
   const { status, page: p } = await searchParams;
   const page = Math.max(1, Math.min(9999, Math.trunc(Number(p)) || 1));
-  let query = db.from('message_logs').select('id, kind, channel, status, body, code, error, attempts, created_at, customers (name, phone), campaigns (name)').order('created_at', { ascending: false }).order('id').range((page - 1) * 50, page * 50);
+  let query = db.from('message_logs').select('id, kind, channel, status, body, code, error, attempts, created_at, customers!inner (name, phone, is_demo), campaigns (name)').eq('customers.is_demo', member.role === 'viewer').order('created_at', { ascending: false }).order('id').range((page - 1) * 50, page * 50);
   if (status && statuses.includes(status)) query = query.eq('status', status);
   const { data } = await query;
   const to = (o: Record<string, string>) => `/admin/messages?${new URLSearchParams({ ...(status && { status }), ...o })}`;

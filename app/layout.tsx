@@ -8,7 +8,7 @@ const dm = DM_Sans({ subsets: ['latin', 'latin-ext'], variable: '--font-dm' });
 export const metadata: Metadata = {
   metadataBase: new URL(process.env.SITE_URL || 'http://localhost:3000'),
   title: { default: 'Leo Cafe', template: '%s · Leo Cafe' },
-  description: 'Coffee, chai, snacks and desserts at Leo Cafe. See the menu and get a welcome offer on your first visit.',
+  description: 'Coffee, chai, pizza and desserts at Leo Cafe. See the menu and get a welcome offer on your first visit.',
 };
 export const viewport: Viewport = { themeColor: '#faf5ec' };
 

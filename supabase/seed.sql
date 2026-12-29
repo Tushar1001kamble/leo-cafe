@@ -12,6 +12,8 @@ select * from (values
   (2, 'Lemon Honey Tea', 'Black tea with fresh lemon and honey.', 90, true, false),
   (3, 'Cold Brew', 'Steeped for 18 hours and served over ice.', 190, true, true),
   (3, 'Mango Cooler', 'Mango, lime and soda over crushed ice.', 170, true, false),
+  (4, 'Margherita Pizza', 'Hand-stretched base, tomato, mozzarella and basil.', 290, true, true),
+  (4, 'Paneer Tikka Pizza', 'Spiced paneer, onion and capsicum on a crisp base.', 340, true, false),
   (4, 'Paneer Tikka Sandwich', 'Grilled bread, spiced paneer and mint chutney.', 220, true, true),
   (4, 'Chicken Club Sandwich', 'Roast chicken, egg, tomato and lettuce.', 260, false, false),
   (4, 'Masala Fries', 'Crisp fries tossed in house spice mix.', 140, true, false),

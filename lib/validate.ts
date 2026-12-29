@@ -86,7 +86,7 @@ export const settingsSchema = z.object({
   min_order: z.coerce.number().min(0, 'Minimum order cannot be negative.').max(99999),
   weekly_cap: z.coerce.number().int().min(1, 'The weekly limit must be 1 to 7.').max(7, 'The weekly limit must be 1 to 7.'),
   site_url: z.string().trim().toLowerCase().transform(v => v.replace(/\/+$/, '')).refine(v => !v || /^https:\/\/[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(v), 'The website address should look like https://leo-cafe-nu.vercel.app').default(''),
-  test_mode: on, address: optional(300), phone: optional(30), email, instagram: link, facebook: link, story: optional(3000),
+  demo: on, test_mode: on, address: optional(300), phone: optional(30), email, instagram: link, facebook: link, story: optional(3000),
   whatsapp: z.string().trim().transform((v, ctx) => {
     if (!v) return '';
     const d = normalisePhone(v);

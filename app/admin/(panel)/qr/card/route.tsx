@@ -8,7 +8,7 @@ import { getSite, siteUrl } from '@/lib/site';
 
 const W = 1240, H = 1748; // A6 at 300 dots per inch
 export async function GET(req: Request) {
-  await requireMember();
+  await requireMember('look');
   const url = new URL(req.url), pdf = url.searchParams.get('format') === 'pdf';
   const address = await siteUrl();
   const [site, qr, display, sans] = await Promise.all([

@@ -7,7 +7,7 @@ import { toggleCampaign } from '../../actions';
 
 export const metadata: Metadata = { title: 'Campaigns' };
 export default async function Campaigns() {
-  const { db } = await requireMember();
+  const { db } = await requireMember('look');
   const [{ data: list }, { data: results }, { data: s }] = await Promise.all([
     db.from('campaigns').select('*').order('start_date').order('name'), db.from('campaign_results').select('*'), db.from('settings').select('test_mode, weekly_cap').single()]);
   const groups: [string, string, string[]][] = [

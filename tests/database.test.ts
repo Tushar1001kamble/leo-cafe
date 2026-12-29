@@ -257,3 +257,47 @@ test('the setup code makes one owner, once, and only while there is none', async
     for (const t of team) await q('insert into public.admin_users (user_id, email, role) values ($1, $2, $3)', t.user_id, t.email, t.role);
   }
 });
+
+test('a demo visitor reads made-up customers only, changes nothing, and is shut out when the demo ends', async () => {
+  const viewer = await login('viewer');
+  const real = await customer({ name: 'Real Person' });
+  await q('update public.settings set demo_since = now()');
+  await q('select public.refresh_demo()');
+  try {
+    const { data } = await viewer.from('customers').select('id, is_demo');
+    expect(data!.length).toBe(40);
+    expect(data!.every(c => c.is_demo)).toBe(true);
+    for (const t of ['consents', 'coupons', 'message_logs']) {
+      const rows = (await viewer.from(t).select('customer_id')).data!;
+      expect(rows.length, t).toBeGreaterThan(0);
+      expect(rows.some(r => r.customer_id === real.id), t).toBe(false);
+    }
+    expect((await viewer.from('admin_users').select('role')).data).toEqual([{ role: 'viewer' }]);
+    // Nothing can be changed.
+    for (const [t, change] of Object.entries({ settings: { discount_percent: 99 }, products: { price: 1 }, campaigns: { enabled: true }, customers: { name: 'x' } }))
+      expect((await viewer.from(t).update(change).not('created_at', 'is', null).select()).data ?? [], t).toEqual([]);
+    expect((await viewer.from('settings').update({ discount_percent: 99 }).eq('id', 1).select()).data ?? []).toEqual([]);
+    expect((await viewer.from('customers').delete().eq('is_demo', true).select()).data ?? []).toEqual([]);
+    expect((await viewer.from('products').insert({ name: 'x', category_id: 1, price: 1 })).error).toBeTruthy();
+    expect((await viewer.rpc('refresh_demo')).error?.code).toBe('42501');
+    expect((await viewer.rpc('get_connections')).error).toBeTruthy();
+    // The coupon desk works on a claimed code without giving the name away.
+    expect((await viewer.rpc('check_coupon', { p_code: real.code })).data).toMatchObject({ status: 'valid', name: 'a demo guest' });
+    expect((await viewer.rpc('redeem_coupon', { p_code: real.code })).data).toMatchObject({ status: 'redeemed' });
+    expect((await viewer.rpc('redeem_coupon', { p_code: real.code })).data).toMatchObject({ status: 'used' });
+    const [sample] = await q('select k.code from public.coupons k join public.customers c on c.id = k.customer_id where c.is_demo and k.redeemed_at is null limit 1');
+    expect((await viewer.rpc('redeem_coupon', { p_code: sample.code })).error?.message).toBe('sample coupon');
+    // Test mode is off here, and still nothing is queued for a made-up customer.
+    await setClock('2027-03-01 11:00');
+    const c = await campaign();
+    await enqueue();
+    expect((await logs(c.id)).map(l => l.customer_id)).toEqual([real.id]);
+    await setClock(null);
+    // Ending the demo removes the samples, keeps the real sign-up and closes the door.
+    await q('update public.settings set demo_since = null');
+    await q('select public.refresh_demo()');
+    expect((await q('select name from public.customers')).map(r => r.name)).toEqual(['Real Person']);
+    expect((await viewer.from('settings').select('id')).data).toEqual([]);
+    expect((await viewer.rpc('check_coupon', { p_code: real.code })).error?.code).toBe('42501');
+  } finally { await q('update public.settings set demo_since = null'); }
+});
