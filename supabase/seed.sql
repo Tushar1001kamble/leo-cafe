@@ -22,6 +22,13 @@ select * from (values
 ) as v(category_id, name, description, price, is_veg, best_seller)
 where not exists (select 1 from public.products);
 
+-- Free Pexels photos that ship with the site (see docs/PHOTOS.md). Uploading a photo in Admin replaces one.
+update public.products set image_path = '/photos/' || lower(replace(name, ' ', '-')) || '.jpg'
+where image_path is null and name in ('Cappuccino', 'Cafe Latte', 'Filter Coffee', 'Espresso', 'Masala Chai', 'Lemon Honey Tea', 'Cold Brew', 'Mango Cooler',
+  'Margherita Pizza', 'Paneer Tikka Pizza', 'Paneer Tikka Sandwich', 'Chicken Club Sandwich', 'Masala Fries', 'Chocolate Cake', 'Butter Croissant');
+update public.settings set photos = '{"story": "/photos/cafe.jpg", "gallery": ["/photos/cafe.jpg", "/photos/margherita-pizza.jpg", "/photos/cafe-latte.jpg", "/photos/chocolate-cake.jpg", "/photos/masala-chai.jpg", "/photos/mango-cooler.jpg"]}'
+where photos = '{}';
+
 -- Everything starts switched off. Festival dates are suggestions until the owner confirms them.
 insert into public.campaigns (name, kind, message, discount_percent, start_date, end_date, weekday, month_day, send_time)
 select * from (values

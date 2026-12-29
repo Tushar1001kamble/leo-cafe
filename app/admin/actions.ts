@@ -88,7 +88,7 @@ async function upload(db: Db, file: FormDataEntryValue | null): Promise<{ path?:
   const { error } = await db.storage.from('photos').upload(path, bytes, { contentType: `image/${kind}`, cacheControl: '31536000' });
   return error ? { error: 'The photo could not be uploaded. Please try again.' } : { path };
 }
-const discard = async (db: Db, path?: string | null) => { if (path) await db.storage.from('photos').remove([path]); };
+const discard = async (db: Db, path?: string | null) => { if (path && !path.startsWith('/')) await db.storage.from('photos').remove([path]); };
 
 // Products --------------------------------------------------------------------
 export async function saveProduct(_: Result, form: FormData): Promise<Result> {

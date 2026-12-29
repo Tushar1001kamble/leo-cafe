@@ -32,7 +32,7 @@ flowchart LR
 - **Rules live in the database:** one welcome offer per number, a coupon works once, and offers go only to people who agreed.
 - **Demo privacy:** the database lets demo visitors read made-up customers only. Real sign-ups stay visible to the owner alone.
 
-Built with Next.js, Supabase, WhatsApp Cloud API and Resend. How to run the cafe day to day is in [OWNER-GUIDE.md](OWNER-GUIDE.md).
+Food photos are free ones from Pexels, listed in [docs/PHOTOS.md](docs/PHOTOS.md). Built with Next.js, Supabase, WhatsApp Cloud API and Resend. How to run the cafe day to day is in [OWNER-GUIDE.md](OWNER-GUIDE.md).
 
 ## Put it online
 

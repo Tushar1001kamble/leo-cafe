@@ -34,7 +34,7 @@ export default async function Dashboard() {
       </div>
       <div className="mt-12 grid gap-10 lg:grid-cols-2">
         <section><h2 className="mb-3 text-2xl">Going out next</h2>
-          {next.data?.length ? <ul>{next.data.map(c => <li key={c.id} className="flex flex-wrap justify-between gap-x-4 border-b border-line py-3"><Link className="link" href={`/admin/campaigns/${c.id}`}>{c.name}</Link><span>{c.next_run_at && dateTime(c.next_run_at)}</span></li>)}</ul>
+          {next.data?.length ? <ul>{next.data.map(c => <li key={c.id} className="flex flex-wrap items-center justify-between gap-x-4 border-b border-line py-1"><Link className="link-tap" href={`/admin/campaigns/${c.id}`}>{c.name}</Link><span>{c.next_run_at && dateTime(c.next_run_at)}</span></li>)}</ul>
             : <p>No campaigns are switched on. <Link className="link" href="/admin/campaigns">Choose some</Link></p>}</section>
         {!viewer && todo.length > 0 && <section><h2 className="mb-3 text-2xl">Before you open</h2><ul>{todo.map(([t, href]) => <li key={t} className="border-b border-line py-3"><Link className="link" href={href}>{t}</Link></li>)}</ul></section>}
       </div>

@@ -6,7 +6,8 @@ import { publicDb, serviceDb } from './supabase';
 export type Hours = { open: string; close: string; closed: boolean }[]; // Sunday first
 export type Photos = { hero?: string; story?: string; gallery?: string[] };
 
-export const photoUrl = (path: string) => `${env.supabaseUrl}/storage/v1/object/public/photos/${path}`;
+/** Uploaded photos live in Supabase. A path starting with / is a photo that ships with the site, in public/photos. */
+export const photoUrl = (path: string) => path.startsWith('/') ? path : `${env.supabaseUrl}/storage/v1/object/public/photos/${path}`;
 
 /** Public address for the QR code and links: the one saved in Settings, or else SITE_URL. */
 export async function siteUrl() {
