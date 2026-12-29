@@ -21,7 +21,7 @@ export default async function Contact() {
         </div>
         {s.demo ? <Photo art="cafe" alt="Inside Leo Cafe" sizes="50vw" className="aspect-square rounded-card" /> : s.address ? <div>
           <iframe title="Map to Leo Cafe" src={`https://www.google.com/maps?q=${q}&output=embed`} loading="lazy" referrerPolicy="no-referrer" className="aspect-square w-full rounded-card border border-line bg-sand" />
-          <a className="link mt-4 inline-block" rel="noopener" href={`https://www.google.com/maps/search/?api=1&query=${q}`}>Get directions</a>
+          <a className="link-tap mt-3" rel="noopener" href={`https://www.google.com/maps/search/?api=1&query=${q}`}>Get directions</a>
         </div> : <div className="grid aspect-square place-items-center rounded-card border border-dashed border-mocha/50 bg-sand p-8 text-center text-mocha">Placeholder: the map appears here once an address is added</div>}
       </div>
     </div>

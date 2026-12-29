@@ -9,14 +9,14 @@ import { TreatArt } from './hero-art';
 import { Lion } from './logo';
 
 const KEY = 'leo-coupon'; // lets the customer reopen their code on the same phone
-export function OfferForm({ token, percent, demo }: { token: string; percent: number; demo: boolean }) {
+export function OfferForm({ token, percent, demo, live }: { token: string; percent: number; demo: boolean; live: boolean }) {
   const [saved, setSaved] = useState<Coupon | null>(null);
   const [result, setResult] = useState<Claim | null>(null);
   const [offers, setOffers] = useState(false);
   const [busy, start] = useTransition();
   useEffect(() => { try { const c = JSON.parse(localStorage.getItem(KEY) ?? 'null'); if (c && new Date(c.expires_at) > new Date()) setSaved(c); } catch { /* storage is blocked */ } }, []);
   const coupon = result && 'coupon' in result ? result.coupon : saved;
-  if (coupon) return <Ticket c={coupon} demo={demo} message={result && 'coupon' in result ? result.message ?? null : undefined} />;
+  if (coupon) return <Ticket c={coupon} demo={demo} live={live} message={result && 'coupon' in result ? result.message ?? null : undefined} />;
   if (result && 'exists' in result) return (
     <div role="status" className="mt-8"><h1 className="text-4xl">Good to see you again!</h1><p className="mt-4 text-lg">This number has already had its welcome offer. If you have not used your code yet, ask at the counter and we will help.</p><Link href="/menu" className="btn mt-7">View Menu</Link></div>);
   const bad = result && 'error' in result ? result : null;
@@ -26,7 +26,7 @@ export function OfferForm({ token, percent, demo }: { token: string; percent: nu
     <>
       <TreatArt className="mx-auto mt-2 w-full max-w-[17rem]" />
       <h1 className="mt-2 text-[2.500rem] sm:text-5xl">Welcome to Leo Cafe! Get {percent}% off today.</h1>
-      {demo && <p className="mt-4">This is a demo, so a made-up name and number are fine. What you enter is saved privately and no messages are sent.</p>}
+      {demo && <p className="mt-4">{live ? 'This is a demo cafe, but the messages are real. If you tick the box, offers go to the number and email you enter, so please use your own.' : 'This is a demo, so a made-up name and number are fine. What you enter is saved privately and no messages are sent.'}</p>}
       <form noValidate className="mt-7 space-y-5" onChange={() => bad && setResult(null)} onSubmit={e => {
         e.preventDefault();
         const fd = new FormData(e.currentTarget);
@@ -57,8 +57,8 @@ export function OfferForm({ token, percent, demo }: { token: string; percent: nu
   );
 }
 
-/** `message` is what WhatsApp would have sent, null if they did not ask for offers, undefined for a reopened coupon. */
-function Ticket({ c, demo, message }: { c: Coupon; demo: boolean; message?: string | null }) {
+/** `message` is the WhatsApp text, null if they did not ask for offers, undefined for a reopened coupon. */
+function Ticket({ c, demo, live, message }: { c: Coupon; demo: boolean; live: boolean; message?: string | null }) {
   return (
     <section className="rise mt-6" aria-live="polite">
       <h1 className="text-4xl">Here is your coupon, {c.name.split(' ')[0]}</h1>
@@ -71,7 +71,7 @@ function Ticket({ c, demo, message }: { c: Coupon; demo: boolean; message?: stri
       <p className="mt-6 text-lg">Show this screen at the counter before you pay. It works once, so take a screenshot to keep it safe.</p>
       {demo && <div className="mt-8 space-y-4 border-t border-berry/20 pt-7">
         {message !== undefined && <><h2 className="text-2xl">On your WhatsApp</h2>
-          {message ? <><p>In a real cafe, this would arrive now:</p><p className="rise rounded-2xl rounded-tl-sm bg-sage-light px-4 py-3 [animation-delay:.6s]">{message}</p></> : <p>Nothing. You did not tick the box for offers, so the system will not message you.</p>}</>}
+          {message ? <><p>{live ? 'This message is on its way. If WhatsApp cannot deliver it, we email it to you, if you gave an address. Messages go out from 10 AM to 8 PM, India time.' : 'In a real cafe, this would arrive now:'}</p><p className="rise rounded-2xl rounded-tl-sm bg-sage-light px-4 py-3 [animation-delay:.6s]">{message}</p></> : <p>Nothing. You did not tick the box for offers, so the system will not message you.</p>}</>}
         <h2 className="text-2xl">Now play the staff</h2><p>Open the admin, go to Coupons, and check code <strong>{c.code}</strong>. It works once.</p>
         <TryAdmin className="btn w-full" /></div>}
       <Link href="/menu" className="btn-quiet mt-6 w-full">View Menu</Link>

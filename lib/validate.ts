@@ -114,4 +114,8 @@ export const emailSchema = z.object({
   EMAIL_FROM: key('The sender', /^([^<>\r\n]+<[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+>|[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+)$/),
   RESEND_API_KEY: key('The API key', /^re_\w+$/), RESEND_WEBHOOK_SECRET: key('The signing secret', /^whsec_[\w+/=]+$/),
 });
+export const gmailSchema = z.object({
+  GMAIL_USER: z.string().trim().toLowerCase().pipe(z.email('Enter the full Gmail address.')),
+  GMAIL_APP_PASSWORD: z.string().transform(s => s.replace(/\s/g, '')).pipe(z.string().regex(/^[a-z]{16}$/i, 'The app password has 16 letters. It is not your normal Gmail password.')),
+});
 export const firstError = (e: z.ZodError) => e.issues[0]?.message ?? 'Please check the form.';

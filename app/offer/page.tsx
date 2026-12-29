@@ -15,7 +15,7 @@ export default async function Offer() {
     {s.demo && <DemoBar />}
     <main className="mx-auto w-full max-w-lg px-5 pb-12 pt-5">
       <Link href="/" aria-label="Leo Cafe, home" className="inline-flex min-h-12 items-center"><Logo /></Link>
-      <OfferForm token={formToken()} percent={s.discount_percent} demo={s.demo} />
+      <OfferForm token={formToken()} percent={s.discount_percent} demo={s.demo} live={s.live} />
       <p className="mt-8 text-sm text-mocha">We use your details for this coupon and, if you tick the box, for offers. <Link className="underline underline-offset-2" href="/privacy">Privacy policy</Link></p>
     </main></div>
   );

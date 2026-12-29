@@ -1,8 +1,9 @@
 import 'server-only';
+import { createTransport } from 'nodemailer';
 import { serviceDb } from './supabase';
 
 export const CONNECTIONS = ['WHATSAPP_TOKEN', 'WHATSAPP_PHONE_NUMBER_ID', 'WHATSAPP_BUSINESS_ID', 'WHATSAPP_APP_ID', 'WHATSAPP_APP_SECRET',
-  'WHATSAPP_VERIFY_TOKEN', 'WHATSAPP_TEMPLATE_LANG', 'RESEND_API_KEY', 'EMAIL_FROM', 'RESEND_WEBHOOK_SECRET'] as const;
+  'WHATSAPP_VERIFY_TOKEN', 'WHATSAPP_TEMPLATE_LANG', 'GMAIL_USER', 'GMAIL_APP_PASSWORD', 'RESEND_API_KEY', 'EMAIL_FROM', 'RESEND_WEBHOOK_SECRET'] as const;
 export type ConnectionName = (typeof CONNECTIONS)[number];
 export type Connections = Partial<Record<ConnectionName, string>>;
 
@@ -18,7 +19,16 @@ export async function setConnection(name: ConnectionName, value: string) {
   if (error) throw new Error(`Could not save a connection: ${error.message}`);
 }
 export const whatsappReady = (c: Connections) => !!(c.WHATSAPP_TOKEN && c.WHATSAPP_PHONE_NUMBER_ID);
-export const emailReady = (c: Connections) => !!(c.RESEND_API_KEY && c.EMAIL_FROM);
+export const resendReady = (c: Connections) => !!(c.RESEND_API_KEY && c.EMAIL_FROM);
+export const gmailReady = (c: Connections) => !!(c.GMAIL_USER && c.GMAIL_APP_PASSWORD);
+export const emailReady = (c: Connections) => resendReady(c) || gmailReady(c);
+
+/** Gmail's mail server. SMTP_HOST and SMTP_PORT exist for the tests. */
+export const gmail = (user: string, pass: string) => {
+  const port = Number(process.env.SMTP_PORT) || 465;
+  return createTransport({ host: process.env.SMTP_HOST || 'smtp.gmail.com', port, secure: port === 465, auth: { user, pass },
+    connectionTimeout: 10_000, greetingTimeout: 10_000, socketTimeout: 15_000 });
+};
 
 // Meta ------------------------------------------------------------------------
 const graph = () => process.env.WHATSAPP_API_URL || 'https://graph.facebook.com/v25.0';

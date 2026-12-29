@@ -19,6 +19,7 @@ export const setClock = (t: string | null) => db.query(
   `create or replace function public.clock() returns timestamptz language sql stable set search_path = '' as $$ select ${t ? `'${t}+05:30'::timestamptz` : 'now()'} $$`);
 export async function reset() {
   await setClock(null);
+  await q('update public.settings set demo_since = null');
   await q('delete from public.customers');
   await q("delete from public.campaigns where name like 'T:%'");
   await q('update public.campaigns set enabled = false');

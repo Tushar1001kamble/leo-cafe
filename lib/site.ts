@@ -19,10 +19,10 @@ export async function siteUrl() {
 /** Settings that are fine to show to anyone. Never add private fields here. */
 export const getSite = cache(async () => {
   const { data, error } = await serviceDb().from('settings')
-    .select('discount_percent, coupon_days, min_order, address, phone, whatsapp, email, instagram, facebook, story, hours, photos, demo_since').single();
+    .select('discount_percent, coupon_days, min_order, address, phone, whatsapp, email, instagram, facebook, story, hours, photos, demo_since, test_mode').single();
   if (error) throw new Error(`Could not load settings: ${error.message}`);
-  const { demo_since, ...rest } = data;
-  return { ...rest, demo: !!demo_since, hours: data.hours as Hours, photos: data.photos as Photos };
+  const { demo_since, test_mode, ...rest } = data;
+  return { ...rest, demo: !!demo_since, live: !test_mode, hours: data.hours as Hours, photos: data.photos as Photos };
 });
 
 export const getMenu = cache(async () => {

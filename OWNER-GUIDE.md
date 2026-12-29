@@ -24,7 +24,7 @@ Sign in at **your-address/admin**. It works on a phone.
 
 **Who gets messages.** Only customers who ticked the box. Each gets at most one offer a week, plus a birthday message. If a festival or birthday is less than a week away, the routine offer is held back. Messages go out from 10 AM to 8 PM.
 
-**Test mode.** While it is on, messages are only listed under Messages. Nobody receives them. Turn it off in Settings when WhatsApp or email is connected.
+**Test mode.** While it is on, messages are only listed under Messages. Nobody receives them. Turn it off in Settings when WhatsApp or email is connected. People who signed up during the demo while test mode was on are never messaged, because the form promised them that.
 
 **Get your customer list as a sheet.** Customers > **Download sheet**. It opens in Excel or Google Sheets with every name, number, email, birthday, consent and coupon. Only message people marked "Yes" under Gets offers, and keep the file private.
 

@@ -119,14 +119,14 @@ isOneToOne: false
                   ]
                 },"customers": {
                   Row: {
-                    "birth_day": number | null,"birth_month": number | null,"created_at": string,"email": string | null,"id": string,"is_demo": boolean,"marketing_opt_in": boolean,"name": string,"phone": string,"unsubscribe_token": string
+                    "birth_day": number | null,"birth_month": number | null,"created_at": string,"email": string | null,"id": string,"is_demo": boolean,"marketing_opt_in": boolean,"name": string,"no_messages": boolean,"phone": string,"unsubscribe_token": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "birth_day"?: number | null,"birth_month"?: number | null,"created_at"?: string,"email"?: string | null,"id"?: string,"is_demo"?: boolean,"marketing_opt_in"?: boolean,"name": string,"phone": string,"unsubscribe_token"?: string
+                    "birth_day"?: number | null,"birth_month"?: number | null,"created_at"?: string,"email"?: string | null,"id"?: string,"is_demo"?: boolean,"marketing_opt_in"?: boolean,"name": string,"no_messages"?: boolean,"phone": string,"unsubscribe_token"?: string
                   }
                   Update: {
-                    "birth_day"?: number | null,"birth_month"?: number | null,"created_at"?: string,"email"?: string | null,"id"?: string,"is_demo"?: boolean,"marketing_opt_in"?: boolean,"name"?: string,"phone"?: string,"unsubscribe_token"?: string
+                    "birth_day"?: number | null,"birth_month"?: number | null,"created_at"?: string,"email"?: string | null,"id"?: string,"is_demo"?: boolean,"marketing_opt_in"?: boolean,"name"?: string,"no_messages"?: boolean,"phone"?: string,"unsubscribe_token"?: string
                   }
                   Relationships: [
                     

@@ -3,6 +3,7 @@ import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { afterAll, beforeAll, beforeEach, expect, test } from 'vitest';
 import { customer, db, local, q, reset, setClock } from './helpers';
+import { smtp } from './smtp';
 
 // Stand-ins for Meta and Resend: they record what they were sent and answer as told.
 type Call = { url: string; body: any; headers: Record<string, any> };
@@ -162,4 +163,40 @@ test('a sample goes out in test mode without touching customers', async () => {
   expect(await sendSample({ phone: '919812345678' })).toHaveProperty('id');
   expect(calls).toHaveLength(1); expect(calls[0].body).toMatchObject({ to: '919812345678', template: { name: 'leo_welcome' } });
   expect(await rows()).toMatchObject([{ status: 'queued' }]);
+});
+
+test('Gmail sends the email when there is no domain, and handles refusals', async () => {
+  const box = await smtp();
+  Object.assign(process.env, { WHATSAPP_TOKEN: '', RESEND_API_KEY: '', GMAIL_USER: 'leo@gmail.example', GMAIL_APP_PASSWORD: 'abcdabcdabcdabcd', SMTP_HOST: '127.0.0.1', SMTP_PORT: String(box.port) });
+  const mail = async () => (await q("select status, attempts, error from public.message_logs where channel = 'email' order by created_at desc limit 1"))[0];
+  try {
+    const c = await customer({ email: 'a@example.com', name: 'Asha Rao' }); await dispatch();
+    expect(await mail()).toMatchObject({ status: 'sent' });
+    const [{ unsubscribe_token }] = await q('select unsubscribe_token from public.customers');
+    expect(box.mails).toHaveLength(1);
+    for (const part of ['From: Leo Cafe <leo@gmail.example>', 'To: a@example.com', c.code, `https://leo.example/unsubscribe/${unsubscribe_token}`, 'List-Unsubscribe-Post: List-Unsubscribe=One-Click'])
+      expect(box.mails[0]).toContain(part);
+    box.refuse = 'busy'; await q('delete from public.customers'); await customer({ email: 'b@example.com' }); await dispatch();
+    expect(await mail()).toMatchObject({ status: 'failed', attempts: 4 }); // three retries, all at once on this test clock
+    box.refuse = 'full'; await q('delete from public.customers'); await customer({ email: 'c@example.com' }); await dispatch();
+    expect(await mail()).toMatchObject({ status: 'failed', attempts: 1 });
+    box.refuse = 'login'; await q('delete from public.customers'); await customer({ email: 'd@example.com' }); await dispatch();
+    expect((await mail()).error).toContain('app password');
+    box.refuse = 'hangup'; await q('delete from public.customers'); await customer({ email: 'e@example.com' }); await dispatch();
+    expect(await mail()).toMatchObject({ status: 'failed', error: expect.stringContaining('may or may not') }); // never a second copy
+    expect(box.mails).toHaveLength(1);
+  } finally { box.close(); for (const k of ['GMAIL_USER', 'GMAIL_APP_PASSWORD', 'SMTP_HOST', 'SMTP_PORT']) delete process.env[k]; }
+});
+
+test('people who signed up while the demo promised silence are never messaged after going live', async () => {
+  await q('update public.settings set demo_since = now(), test_mode = true');
+  const quiet = await customer({ name: 'Made Up' }); await dispatch();
+  await q('update public.settings set test_mode = false');
+  const real = await customer({ name: 'Real One' });
+  await q(`insert into public.campaigns (name, kind, message, discount_percent, start_date, end_date, send_time, enabled, date_confirmed)
+    values ('T: live', 'one_time', 'Hello', 10, '2027-03-02', '2027-03-02', '11:00', true, true)`);
+  await dispatch(); await q("update public.settings set weekly_cap = 5"); await setClock('2027-03-02 11:01'); await dispatch();
+  expect(calls.length).toBe(2); // welcome and campaign
+  expect(calls.every(c => c.body.to === real.phone)).toBe(true);
+  expect(calls.some(c => c.body.to === quiet.phone)).toBe(false);
 });

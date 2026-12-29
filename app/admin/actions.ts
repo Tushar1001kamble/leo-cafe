@@ -5,13 +5,13 @@ import { redirect } from 'next/navigation';
 import type { z } from 'zod';
 import type { Result } from '@/components/admin';
 import { getMember, requireMember } from '@/lib/auth';
-import { getConnections, setConnection, setUpWhatsApp, type ConnectionName, type Step } from '@/lib/connections';
+import { getConnections, gmail, setConnection, setUpWhatsApp, type ConnectionName, type Step } from '@/lib/connections';
 import { today } from '@/lib/format';
 import { sendSample } from '@/lib/messages';
 import { tooMany } from '@/lib/request';
 import { siteUrl, type Photos } from '@/lib/site';
 import { serviceDb, userDb } from '@/lib/supabase';
-import { campaignSchema, emailSchema, firstError, hoursSchema, normaliseCode, normalisePhone, passwordSchema, productSchema, settingsSchema, staffSchema, whatsappSchema } from '@/lib/validate';
+import { campaignSchema, emailSchema, gmailSchema, firstError, hoursSchema, normaliseCode, normalisePhone, passwordSchema, productSchema, settingsSchema, staffSchema, whatsappSchema } from '@/lib/validate';
 
 type Db = Awaited<ReturnType<typeof userDb>>;
 const oops = (e: { message: string }): Result => { console.error('Admin action failed:', e.message); return { error: 'That could not be saved. Please try again.' }; };
@@ -285,9 +285,21 @@ export async function saveEmail(_: Result, form: FormData): Promise<Result> {
   const v = read(emailSchema, form);
   return v.success ? saveKeys(v.data) : { error: firstError(v.error) };
 }
+/** Signs in to Gmail first, so a wrong password is caught here and not when an offer is due. */
+export async function saveGmail(_: Result, form: FormData): Promise<Result> {
+  await requireMember();
+  const v = read(gmailSchema, form);
+  if (!v.success) return { error: firstError(v.error) };
+  if (await tooMany('gmail', 10, 900)) return { error: 'Too many tries. Wait 15 minutes and try again.' };
+  const server = gmail(v.data.GMAIL_USER, v.data.GMAIL_APP_PASSWORD);
+  try { await server.verify(); }
+  catch (e) { return { error: (e as { code?: string }).code === 'EAUTH' ? 'Gmail did not accept that address and app password. Check both, and that 2-Step Verification is on.' : 'Could not reach Gmail. Please try again.' }; }
+  finally { server.close(); }
+  return saveKeys(v.data);
+}
 export async function disconnect(_: Result, form: FormData): Promise<Result> {
   await requireMember();
-  const keys = form.get('what') === 'email' ? Object.keys(emailSchema.shape) : [...Object.keys(whatsappSchema.shape), 'WHATSAPP_VERIFY_TOKEN'];
+  const keys = form.get('what') === 'email' ? [...Object.keys(emailSchema.shape), ...Object.keys(gmailSchema.shape)] : [...Object.keys(whatsappSchema.shape), 'WHATSAPP_VERIFY_TOKEN'];
   try { for (const k of keys) await setConnection(k as ConnectionName, ''); }
   catch (e) { return oops(e as Error); }
   revalidatePath('/admin', 'layout'); return { ok: 'Disconnected' };

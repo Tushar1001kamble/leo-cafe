@@ -99,27 +99,30 @@ Sign in at `/admin`. Add the address, opening hours, photos and your story in **
 
 ### 5. WhatsApp
 
-1. At developers.facebook.com, create a Business app and add **WhatsApp**. Add the cafe's number and a payment method: Meta charges for each marketing message. A number used in the normal WhatsApp app cannot be used here at the same time unless Meta offers you coexistence.
+1. At developers.facebook.com, create an app for WhatsApp. Its **API Setup** page gives you a free test number that can message up to five phones you add there. That is enough to show the system working. To message any customer, add your own number and a payment method: Meta charges for each marketing message.
 2. In Meta Business Settings, create a **System user**, give it the app and the WhatsApp account, and make a permanent token with `whatsapp_business_messaging` and `whatsapp_business_management`.
 3. In the admin panel, open **Connections**, paste the IDs, App Secret and token, and save.
 4. Press **Set up and check**. It sends the two templates (`leo_welcome` and `leo_offer`) to Meta and connects STOP replies and delivery reports. Press it again later to see whether Meta has approved them.
+5. In Meta, under **App settings > Basic**, set the privacy policy to `https://your-address/privacy` and publish the app. Until then, STOP replies do not reach the site.
 
 If a step fails, it shows Meta's reason. You can also do it by hand in Meta: the template texts are in `lib/connections.ts`, and the webhook is `https://your-address/api/webhooks/whatsapp`, subscribed to **messages**.
 
 ### 6. Email (optional)
 
-Resend sends to customers only from a domain you own, so a free `vercel.app` address is not enough.
+**With Gmail**, no domain needed. Create a Gmail account for the cafe, turn on 2-Step Verification and make an app password at myaccount.google.com/apppasswords. Enter both in **Connections**. Gmail limits how many emails go out per day and sends no delivery reports, so it suits a small list.
+
+**With Resend**, for larger lists. It only sends to customers from a domain you own.
 
 1. At resend.com, add your domain and the DNS records it shows you.
-2. In **Connections**, add the sender, the API key and the signing secret of the webhook shown there.
+2. In **Connections**, add the sender, the API key and the signing secret of the webhook shown there. Resend is then used instead of Gmail.
 
 Keys saved in the admin panel are encrypted in Supabase Vault and are never shown again. They are used before the environment variables in `.env.example`, which still work.
 
 ### 7. Go live
 
-1. Sign up on `/offer` with your own phone and tick the box.
-2. In **Settings**, untick **Test mode**.
-3. Sign up with a second number of your own and check that the message arrives. Reply STOP and check that **Customers** shows "No offers".
+1. In **Connections**, use **Send yourself a test** for WhatsApp and for email.
+2. In **Settings**, untick **Test mode**. With the portfolio demo on, anyone who signed up before this is never messaged, because the form told them nothing is sent. To test with your own number, delete your earlier sign-up first.
+3. Sign up with your own number and check that the message arrives. Reply STOP and check that **Customers** shows "No offers".
 4. Switch on the campaigns you want.
 
 ## Portfolio demo

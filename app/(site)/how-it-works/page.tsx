@@ -16,12 +16,13 @@ const steps = [
 const built = [
   ['Website and admin', 'Next.js and TypeScript with Tailwind CSS, hosted on Vercel.'],
   ['Data and rules', 'Supabase Postgres. Coupon and campaign rules live in the database, so nothing can skip them.'],
-  ['Messages', 'WhatsApp Business Cloud API, with Resend email as the fallback. Failed messages are retried up to three times.'],
+  ['Messages', 'WhatsApp Business Cloud API, with email as the fallback. Failed messages are retried up to three times.'],
   ['Privacy', 'Row-level security keeps customer details from the public. Replying STOP or pressing unsubscribe works on its own.'],
   ['Tests', 'Automated tests cover coupons, consent, scheduling, retries and webhooks against a real Postgres database.'],
 ];
 export default async function HowItWorks() {
-  if (!(await getSite()).demo) notFound();
+  const { demo, live } = await getSite();
+  if (!demo) notFound();
   return (
     <>
       <section className="bg-blush"><div className="wrap grid items-center gap-8 py-12 sm:py-16 lg:grid-cols-[1.3fr_1fr]">
@@ -35,7 +36,7 @@ export default async function HowItWorks() {
         <dl className="grid gap-x-12 gap-y-7 md:grid-cols-2">{built.map(([t, d]) => <div key={t}><dt className="font-display text-xl font-medium">{t}</dt><dd className="mt-1">{d}</dd></div>)}</dl>
         <a className="btn-quiet mt-10 bg-paper" href={REPO} rel="noopener">See the code on GitHub</a></div></section>
       <section className="wrap max-w-3xl! py-16"><h2 className="mb-4 text-3xl">What is different in this demo</h2>
-        <ul className="list-disc space-y-2 pl-6"><li>Messages are written and logged on schedule, but not sent. After you sign up you see the message you would have received.</li>
+        <ul className="list-disc space-y-2 pl-6"><li>{live ? 'Messages are real. If you tick the box when you sign up, offers go to the number and email you entered. Reply STOP or press unsubscribe to end them.' : 'Messages are written and logged on schedule, but not sent. After you sign up you see the message you would have received.'}</li>
           <li>The customers in the demo admin are made up. What you type in the offer form is saved privately and never shown there.</li><li>Demo visitors can look at every admin page but cannot change anything, except use the code they claimed.</li></ul></section>
     </>
   );

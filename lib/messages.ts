@@ -2,7 +2,7 @@ import 'server-only';
 import { randomUUID } from 'node:crypto';
 import { Resend } from 'resend';
 import type { Database } from './database.types';
-import { emailReady, getConnections, meta, metaSays, templateName, whatsappReady, type Connections } from './connections';
+import { emailReady, getConnections, gmail, meta, metaSays, resendReady, templateName, whatsappReady, type Connections } from './connections';
 import { siteUrl } from './site';
 import { serviceDb } from './supabase';
 
@@ -39,13 +39,28 @@ async function sendWhatsApp(m: Message, c: Connections): Promise<Outcome> {
   return { error: `WhatsApp: ${metaSays(res.error, res.status)}`.slice(0, 300), retry: res.status === 429 || res.status >= 500 || BUSY.has(res.error.code ?? 0) };
 }
 
+async function sendGmail(id: string, mail: { to: string; subject: string; headers: Record<string, string>; text: string; html: string }, c: Connections): Promise<Outcome> {
+  const server = gmail(c.GMAIL_USER!, c.GMAIL_APP_PASSWORD!);
+  try {
+    await server.sendMail({ ...mail, from: { name: 'Leo Cafe', address: c.GMAIL_USER! }, messageId: `<leo-${id}@${c.GMAIL_USER!.split('@')[1]}>` });
+    return { id: null }; // Gmail sends no delivery reports, so these stay at "sent"
+  } catch (err) {
+    const e = err as Error & { code?: string; responseCode?: number };
+    if (e.code === 'EAUTH') return { error: 'Gmail refused the app password. Save it again under Connections.' };
+    if (e.responseCode) return { error: `Gmail: ${e.message}`.slice(0, 300), retry: e.responseCode < 500 };
+    // Never got through: safe to retry. Any other cut-off may have come after the email was accepted, so do not risk a second copy.
+    return e.code === 'EDNS' || /ECONNREFUSED|ENOTFOUND|EAI_AGAIN|Connection timeout|Greeting never received/.test(e.message)
+      ? { error: 'Could not reach Gmail', retry: true } : { error: 'Gmail did not answer, so it may or may not have arrived', unsure: true };
+  } finally { server.close(); }
+}
+
 const esc = (s: string) => s.replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 async function sendEmail(m: Message, c: Connections, address: string, site: string): Promise<Outcome> {
   if (!emailReady(c)) return { error: 'Email is not connected' };
   if (!m.email) return { error: 'No email address' };
   const page = `${site}/unsubscribe/${m.unsubscribe_token}`, oneClick = `${site}/api/unsubscribe/${m.unsubscribe_token}`;
-  const { data, error } = await new Resend(c.RESEND_API_KEY, process.env.RESEND_API_URL ? { baseUrl: process.env.RESEND_API_URL } : undefined).emails.send({
-    from: c.EMAIL_FROM!, to: m.email, subject: m.subject,
+  const mail = {
+    to: m.email, subject: m.subject,
     headers: { 'List-Unsubscribe': `<${oneClick}>`, 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click' },
     text: `Hi ${first(m.name)},\n\n${m.body}\n\nYour code: ${m.code}\nShow it at the counter before ${m.expiry}.\n\nLeo Cafe${address ? `\n${address}` : ''}\n\nStop these emails: ${page}`,
     html: `<!doctype html><html lang="en"><body style="margin:0;background:#faf5ec;color:#2e1f18;font-family:Arial,sans-serif"><div style="max-width:520px;margin:auto;padding:36px 20px">
@@ -53,7 +68,10 @@ async function sendEmail(m: Message, c: Connections, address: string, site: stri
 <p style="font-size:17px;line-height:1.6">Hi ${esc(first(m.name))},</p><p style="font-size:17px;line-height:1.6">${esc(m.body).replace(/\n/g, '<br>')}</p>
 <div style="background:#fffdf8;border:2px dashed #b4532a;border-radius:16px;padding:24px;margin:26px 0;text-align:center"><p style="margin:0;font:600 38px Georgia,serif">${esc(m.code)}</p><p style="margin:10px 0 0">${esc(m.offer)}. Show this at the counter before ${esc(m.expiry)}.</p></div>
 <p style="font-size:13px;line-height:1.6;color:#6b564a">Leo Cafe${address ? `, ${esc(address)}` : ''}<br>You agreed to receive our offers. <a href="${page}" style="color:#6b564a">Unsubscribe</a></p></div></body></html>`,
-  }, { idempotencyKey: `leo-${m.id}` }); // Resend ignores a repeat of the same key
+  };
+  if (!resendReady(c)) return sendGmail(m.id, mail, c);
+  const { data, error } = await new Resend(c.RESEND_API_KEY, process.env.RESEND_API_URL ? { baseUrl: process.env.RESEND_API_URL } : undefined)
+    .emails.send({ ...mail, from: c.EMAIL_FROM! }, { idempotencyKey: `leo-${m.id}` }); // Resend ignores a repeat of the same key
   if (!error) return { id: data.id };
   return { error: `Email: ${error.message}`.slice(0, 300), retry: !error.statusCode || error.statusCode === 429 || error.statusCode >= 500 };
 }
@@ -88,7 +106,7 @@ export async function dispatch(budgetMs = 40_000) {
     const emails = batch.filter(m => m.channel === 'email');
     await Promise.all([
       Promise.all(batch.filter(m => m.channel === 'whatsapp').map(settle)),
-      (async () => { for (const m of emails) { await settle(m); if (!m.is_test && !settings.test_mode && emailReady(connections)) await new Promise(r => setTimeout(r, 500)); } })(), // stay under Resend's rate limit
+      (async () => { for (const m of emails) { await settle(m); if (!m.is_test && !settings.test_mode && emailReady(connections)) await new Promise(r => setTimeout(r, 500)); } })(), // stay under the mail service's rate limit
     ]);
   }
   return { queued, handled };
