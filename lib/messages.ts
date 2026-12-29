@@ -1,15 +1,14 @@
 import 'server-only';
+import { randomUUID } from 'node:crypto';
 import { Resend } from 'resend';
 import type { Database } from './database.types';
-import { env } from './env';
+import { emailReady, getConnections, meta, metaSays, templateName, whatsappReady, type Connections } from './connections';
+import { siteUrl } from './site';
 import { serviceDb } from './supabase';
 
-type Message = Database['public']['Functions']['take_messages']['Returns'][number];
+type Message = Pick<Database['public']['Functions']['take_messages']['Returns'][number],
+  'id' | 'channel' | 'kind' | 'is_test' | 'subject' | 'body' | 'code' | 'offer' | 'expiry' | 'attempts' | 'name' | 'phone' | 'email' | 'unsubscribe_token'>;
 type Outcome = { id: string | null } | { error: string; retry?: boolean; unsure?: boolean };
-
-const e = process.env;
-export const whatsappReady = () => !!(e.WHATSAPP_TOKEN && e.WHATSAPP_PHONE_NUMBER_ID);
-export const emailReady = () => !!(e.RESEND_API_KEY && e.EMAIL_FROM);
 
 const first = (name: string) => name.trim().split(/\s+/)[0];
 /** WhatsApp refuses template values with line breaks, tabs or long gaps. */
@@ -17,23 +16,18 @@ const oneLine = (s: string) => s.replace(/\s+/g, ' ').trim();
 // Meta error codes that mean "busy, try later": https://developers.facebook.com/docs/whatsapp/cloud-api/support/error-codes
 const BUSY = new Set([1, 2, 4, 80007, 130429, 131000, 131016, 131048, 131056, 133004]);
 
-async function sendWhatsApp(m: Message): Promise<Outcome> {
-  if (!whatsappReady()) return { error: 'WhatsApp is not connected' };
+async function sendWhatsApp(m: Message, c: Connections): Promise<Outcome> {
+  if (!whatsappReady(c)) return { error: 'WhatsApp is not connected' };
   const welcome = m.kind === 'welcome';
   const values = [first(m.name), welcome ? m.offer : oneLine(m.body), m.code, m.expiry];
-  let res: Response;
+  let res: Awaited<ReturnType<typeof meta<{ messages?: { id: string }[] }>>>;
   try {
-    res = await fetch(`${e.WHATSAPP_API_URL || 'https://graph.facebook.com/v23.0'}/${e.WHATSAPP_PHONE_NUMBER_ID}/messages`, {
-      method: 'POST', signal: AbortSignal.timeout(15_000),
-      headers: { Authorization: `Bearer ${e.WHATSAPP_TOKEN}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        messaging_product: 'whatsapp', to: m.phone, type: 'template',
-        template: {
-          name: welcome ? e.WHATSAPP_WELCOME_TEMPLATE || 'leo_welcome' : e.WHATSAPP_OFFER_TEMPLATE || 'leo_offer',
-          language: { code: e.WHATSAPP_TEMPLATE_LANG || 'en' },
-          components: [{ type: 'body', parameters: values.map(text => ({ type: 'text', text })) }],
-        },
-      }),
+    res = await meta(`${c.WHATSAPP_PHONE_NUMBER_ID}/messages`, c.WHATSAPP_TOKEN!, {
+      messaging_product: 'whatsapp', to: m.phone, type: 'template',
+      template: {
+        name: templateName(welcome ? 'welcome' : 'offer'), language: { code: c.WHATSAPP_TEMPLATE_LANG || 'en' },
+        components: [{ type: 'body', parameters: values.map(text => ({ type: 'text', text })) }],
+      },
     });
   } catch (err) {
     // Never connected: safe to retry. Anything else may have been sent, so do not risk a second copy.
@@ -41,19 +35,17 @@ async function sendWhatsApp(m: Message): Promise<Outcome> {
     return /ECONNREFUSED|ENOTFOUND|EAI_AGAIN|UND_ERR_CONNECT_TIMEOUT/.test(code)
       ? { error: 'Could not reach WhatsApp', retry: true } : { error: 'WhatsApp did not answer, so it may or may not have arrived', unsure: true };
   }
-  const data = await res.json().catch(() => null);
-  if (res.ok) return { id: data?.messages?.[0]?.id ?? null };
-  const problem = data?.error;
-  return { error: `WhatsApp: ${problem?.error_data?.details || problem?.message || res.status}`.slice(0, 300), retry: res.status === 429 || res.status >= 500 || BUSY.has(problem?.code) };
+  if (!res.error) return { id: res.data?.messages?.[0]?.id ?? null };
+  return { error: `WhatsApp: ${metaSays(res.error, res.status)}`.slice(0, 300), retry: res.status === 429 || res.status >= 500 || BUSY.has(res.error.code ?? 0) };
 }
 
 const esc = (s: string) => s.replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
-async function sendEmail(m: Message, address: string): Promise<Outcome> {
-  if (!emailReady()) return { error: 'Email is not connected' };
+async function sendEmail(m: Message, c: Connections, address: string, site: string): Promise<Outcome> {
+  if (!emailReady(c)) return { error: 'Email is not connected' };
   if (!m.email) return { error: 'No email address' };
-  const page = `${env.siteUrl}/unsubscribe/${m.unsubscribe_token}`, oneClick = `${env.siteUrl}/api/unsubscribe/${m.unsubscribe_token}`;
-  const { data, error } = await new Resend(e.RESEND_API_KEY, e.RESEND_API_URL ? { baseUrl: e.RESEND_API_URL } : undefined).emails.send({
-    from: e.EMAIL_FROM!, to: m.email, subject: m.subject,
+  const page = `${site}/unsubscribe/${m.unsubscribe_token}`, oneClick = `${site}/api/unsubscribe/${m.unsubscribe_token}`;
+  const { data, error } = await new Resend(c.RESEND_API_KEY, process.env.RESEND_API_URL ? { baseUrl: process.env.RESEND_API_URL } : undefined).emails.send({
+    from: c.EMAIL_FROM!, to: m.email, subject: m.subject,
     headers: { 'List-Unsubscribe': `<${oneClick}>`, 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click' },
     text: `Hi ${first(m.name)},\n\n${m.body}\n\nYour code: ${m.code}\nShow it at the counter before ${m.expiry}.\n\nLeo Cafe${address ? `\n${address}` : ''}\n\nStop these emails: ${page}`,
     html: `<!doctype html><html lang="en"><body style="margin:0;background:#faf5ec;color:#2e1f18;font-family:Arial,sans-serif"><div style="max-width:520px;margin:auto;padding:36px 20px">
@@ -73,6 +65,7 @@ export async function dispatch(budgetMs = 40_000) {
   const must = <T>({ data, error }: { data: T; error: { message: string } | null }) => { if (error) throw new Error(error.message); return data; };
   const queued = must(await db.rpc('enqueue_due_campaigns'));
   const settings = must(await db.from('settings').select('test_mode, address').single())!;
+  const [connections, site] = await Promise.all([getConnections(), siteUrl()]);
   let handled = 0;
 
   const settle = async (m: Message) => {
@@ -80,7 +73,7 @@ export async function dispatch(budgetMs = 40_000) {
     const save = (row: Database['public']['Tables']['message_logs']['Update']) =>
       db.from('message_logs').update({ ...row, updated_at: now }).eq('id', m.id).eq('status', 'sending').then(must);
     if (m.is_test || settings.test_mode) return save({ status: 'test', is_test: true, error: null });
-    const r = m.channel === 'email' ? await sendEmail(m, settings.address) : await sendWhatsApp(m);
+    const r = m.channel === 'email' ? await sendEmail(m, connections, settings.address, site) : await sendWhatsApp(m, connections);
     if ('id' in r) return save({ status: 'sent', provider_id: r.id, error: null });
     if (r.retry && m.attempts <= WAIT_MINUTES.length)
       return save({ status: 'queued', error: r.error, next_attempt_at: new Date(Date.now() + WAIT_MINUTES[m.attempts - 1] * 60_000).toISOString() });
@@ -95,10 +88,18 @@ export async function dispatch(budgetMs = 40_000) {
     const emails = batch.filter(m => m.channel === 'email');
     await Promise.all([
       Promise.all(batch.filter(m => m.channel === 'whatsapp').map(settle)),
-      (async () => { for (const m of emails) { await settle(m); if (!m.is_test && !settings.test_mode && emailReady()) await new Promise(r => setTimeout(r, 500)); } })(), // stay under Resend's rate limit
+      (async () => { for (const m of emails) { await settle(m); if (!m.is_test && !settings.test_mode && emailReady(connections)) await new Promise(r => setTimeout(r, 500)); } })(), // stay under Resend's rate limit
     ]);
   }
   return { queued, handled };
+}
+
+/** Sends one sample welcome message to the owner's own phone or email, even in test mode. */
+export async function sendSample(to: { phone: string } | { email: string }) {
+  const [c, site] = await Promise.all([getConnections(), siteUrl()]);
+  const m: Message = { id: randomUUID(), channel: 'email', kind: 'welcome', is_test: true, subject: 'Leo Cafe: test message', body: 'This is a test from your admin panel.',
+    code: 'LEO-TEST', offer: '25% off', expiry: '31 Dec 2030', attempts: 1, name: 'Leo', phone: '', email: '', unsubscribe_token: randomUUID(), ...to };
+  return 'phone' in to ? sendWhatsApp(m, c) : sendEmail(m, c, '', site);
 }
 
 /** A delivery report from WhatsApp or Resend. */

@@ -5,11 +5,13 @@ import { redirect } from 'next/navigation';
 import type { z } from 'zod';
 import type { Result } from '@/components/admin';
 import { requireMember } from '@/lib/auth';
+import { getConnections, setConnection, setUpWhatsApp, type ConnectionName, type Step } from '@/lib/connections';
 import { today } from '@/lib/format';
+import { sendSample } from '@/lib/messages';
 import { tooMany } from '@/lib/request';
-import type { Photos } from '@/lib/site';
+import { siteUrl, type Photos } from '@/lib/site';
 import { serviceDb, userDb } from '@/lib/supabase';
-import { campaignSchema, firstError, hoursSchema, normaliseCode, productSchema, settingsSchema, staffSchema } from '@/lib/validate';
+import { campaignSchema, emailSchema, firstError, hoursSchema, normaliseCode, normalisePhone, passwordSchema, productSchema, settingsSchema, staffSchema, whatsappSchema } from '@/lib/validate';
 
 type Db = Awaited<ReturnType<typeof userDb>>;
 const oops = (e: { message: string }): Result => { console.error('Admin action failed:', e.message); return { error: 'That could not be saved. Please try again.' }; };
@@ -26,6 +28,23 @@ export async function signIn(_: Result, form: FormData): Promise<Result> {
   const { data: m } = await db.from('admin_users').select('role').eq('user_id', data.user.id).maybeSingle();
   if (!m) { await db.auth.signOut(); return { error: 'That email and password do not match.' }; }
   redirect(m.role === 'owner' ? '/admin' : '/admin/coupons');
+}
+/** Creates the first owner. Needs the one-time code, and stops working once an owner exists. */
+export async function createFirstOwner(_: Result, form: FormData): Promise<Result> {
+  if (await tooMany('setup', 10, 900)) return { error: 'Too many tries. Wait 15 minutes and try again.' };
+  const m = read(staffSchema.omit({ role: true }), form), code = String(form.get('code'));
+  if (!m.success) return { error: firstError(m.error) };
+  if (m.data.password !== form.get('repeat')) return { error: 'The two passwords are not the same.' };
+  const db = serviceDb(), closed = { error: 'This setup link has been used or has expired.' };
+  const open = await db.rpc('setup_open', { p_code: code });
+  if (open.error) return oops(open.error);
+  if (!open.data) return closed;
+  const { data, error } = await db.auth.admin.createUser({ email: m.data.email, password: m.data.password, email_confirm: true });
+  if (error) return error.code === 'email_exists' ? { error: 'That email already has a login. Use another one.' } : oops(error);
+  const done = await db.rpc('finish_setup', { p_code: code, p_user: data.user.id, p_email: m.data.email });
+  if (done.error || !done.data) { await db.auth.admin.deleteUser(data.user.id); return done.error ? oops(done.error) : closed; }
+  const { error: e } = await (await userDb()).auth.signInWithPassword(m.data);
+  redirect(e ? '/admin/login' : '/admin');
 }
 export async function signOut() {
   await (await userDb()).auth.signOut();
@@ -209,4 +228,55 @@ export async function removeMember(_: Result, form: FormData): Promise<Result> {
   const { error } = await db.auth.admin.deleteUser(id);
   if (error) return oops(error);
   revalidatePath('/admin/settings'); return { ok: 'Removed' };
+}
+export async function changePassword(_: Result, form: FormData): Promise<Result> {
+  const { member, db } = await requireMember();
+  if (await tooMany('login', 10, 900)) return { error: 'Too many tries. Wait 15 minutes and try again.' };
+  const p = read(passwordSchema, form);
+  if (!p.success) return { error: firstError(p.error) };
+  const check = await db.auth.signInWithPassword({ email: member.email, password: p.data.current });
+  if (check.error) return { error: 'Your current password is not right.' };
+  const { error } = await db.auth.updateUser({ password: p.data.password });
+  if (error) return error.code === 'same_password' ? { error: 'Choose a password you are not using now.' } : oops(error);
+  return { ok: 'Password changed' };
+}
+
+// Connections. Keys go in but never come back out to the browser. -------------
+async function saveKeys(values: Record<string, string>): Promise<Result> {
+  try { for (const [k, v] of Object.entries(values)) if (v) await setConnection(k as ConnectionName, v); }
+  catch (e) { return oops(e as Error); }
+  revalidatePath('/admin', 'layout'); return { ok: 'Saved' };
+}
+export async function saveWhatsApp(_: Result, form: FormData): Promise<Result> {
+  await requireMember();
+  const v = read(whatsappSchema, form);
+  if (!v.success) return { error: firstError(v.error) };
+  const verify = (await getConnections()).WHATSAPP_VERIFY_TOKEN ? '' : randomUUID();
+  return saveKeys({ ...v.data, WHATSAPP_VERIFY_TOKEN: verify });
+}
+export async function saveEmail(_: Result, form: FormData): Promise<Result> {
+  await requireMember();
+  const v = read(emailSchema, form);
+  return v.success ? saveKeys(v.data) : { error: firstError(v.error) };
+}
+export async function disconnect(_: Result, form: FormData): Promise<Result> {
+  await requireMember();
+  const keys = form.get('what') === 'email' ? Object.keys(emailSchema.shape) : [...Object.keys(whatsappSchema.shape), 'WHATSAPP_VERIFY_TOKEN'];
+  try { for (const k of keys) await setConnection(k as ConnectionName, ''); }
+  catch (e) { return oops(e as Error); }
+  revalidatePath('/admin', 'layout'); return { ok: 'Disconnected' };
+}
+export async function finishWhatsApp(): Promise<Step[]> {
+  await requireMember();
+  const [c, site] = await Promise.all([getConnections(), siteUrl()]);
+  return setUpWhatsApp(c, site);
+}
+export async function sendTest(_: Result, form: FormData): Promise<Result> {
+  await requireMember();
+  if (await tooMany('sample', 10, 3600)) return { error: 'That is enough tests for now. Try again in an hour.' };
+  const to = String(form.get('to')).trim(), phone = normalisePhone(to);
+  const email = staffSchema.shape.email.safeParse(to);
+  if (!phone && !email.success) return { error: 'Enter your WhatsApp number or email address.' };
+  const r = await sendSample(phone ? { phone } : { email: email.data! });
+  return 'id' in r ? { ok: 'Sent. Check your phone or inbox.' } : { error: r.error };
 }

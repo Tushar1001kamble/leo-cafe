@@ -4,15 +4,15 @@ import QRCode from 'qrcode';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { requireMember } from '@/lib/auth';
-import { env } from '@/lib/env';
-import { getSite } from '@/lib/site';
+import { getSite, siteUrl } from '@/lib/site';
 
 const W = 1240, H = 1748; // A6 at 300 dots per inch
 export async function GET(req: Request) {
   await requireMember();
   const url = new URL(req.url), pdf = url.searchParams.get('format') === 'pdf';
+  const address = await siteUrl();
   const [site, qr, display, sans] = await Promise.all([
-    getSite(), QRCode.toDataURL(`${env.siteUrl}/offer`, { errorCorrectionLevel: 'M', margin: 0, width: 1000, color: { dark: '#2e1f18', light: '#ffffff' } }),
+    getSite(), QRCode.toDataURL(`${address}/offer`, { errorCorrectionLevel: 'M', margin: 0, width: 1000, color: { dark: '#2e1f18', light: '#ffffff' } }),
     readFile(join(process.cwd(), 'assets/fraunces-600.woff')), readFile(join(process.cwd(), 'assets/dm-sans-500.woff'))]);
   const lion = 'M32 7c4 0 5 4 8.500 4.500S47 10 50 13s.500 6 1.500 9.500S57 27 57 32s-4 6-5.500 9.500S53 48 50 51s-6 .500-9.500 1.500S36 57 32 57s-5-3-8.500-4.500S17 54 14 51s-.500-6-1.500-9.500S7 37 7 32s4-6 5.500-9.500S11 16 14 13s6-1 9.500-1.500S28 7 32 7z M20 27c0-7 5-11 12-11s12 4 12 11c0 9-5 19-12 19S20 36 20 27z M28.500 35h7L32 38.500z M32 38.500V41';
   const image = new ImageResponse(

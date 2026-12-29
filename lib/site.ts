@@ -8,6 +8,13 @@ export type Photos = { hero?: string; story?: string; gallery?: string[] };
 
 export const photoUrl = (path: string) => `${env.supabaseUrl}/storage/v1/object/public/photos/${path}`;
 
+/** Public address for the QR code and links: the one saved in Settings, or else SITE_URL. */
+export async function siteUrl() {
+  const { data, error } = await serviceDb().from('settings').select('site_url').single();
+  if (error) throw new Error(`Could not load the website address: ${error.message}`);
+  return data.site_url || env.siteUrl;
+}
+
 /** Settings that are fine to show to anyone. Never add private fields here. */
 export const getSite = cache(async () => {
   const { data, error } = await serviceDb().from('settings')

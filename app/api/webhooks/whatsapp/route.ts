@@ -1,9 +1,10 @@
+import { getConnections } from '@/lib/connections';
 import { report, unsubscribe } from '@/lib/messages';
 import { hmac, safeEqual } from '@/lib/request';
 
 /** Meta calls this once to check that the address is ours. */
 export async function GET(req: Request) {
-  const q = new URL(req.url).searchParams, token = process.env.WHATSAPP_VERIFY_TOKEN;
+  const q = new URL(req.url).searchParams, token = (await getConnections()).WHATSAPP_VERIFY_TOKEN;
   return token && q.get('hub.mode') === 'subscribe' && safeEqual(q.get('hub.verify_token') ?? '', token)
     ? new Response(q.get('hub.challenge')) : new Response('Not allowed', { status: 403 });
 }
@@ -15,7 +16,7 @@ type Body = { entry?: { changes?: { value?: {
 const STOP = /^\W*(stop|unsubscribe|stop promotions|stop messages|stop offers)\W*$/i;
 
 export async function POST(req: Request) {
-  const raw = await req.text(), secret = process.env.WHATSAPP_APP_SECRET;
+  const raw = await req.text(), secret = (await getConnections()).WHATSAPP_APP_SECRET;
   if (!secret || !safeEqual(req.headers.get('x-hub-signature-256') ?? '', `sha256=${hmac(secret, raw).digest('hex')}`)) return new Response('Bad signature', { status: 401 });
   const values = ((JSON.parse(raw) as Body).entry ?? []).flatMap(e => e.changes ?? []).map(c => c.value ?? {});
   for (const v of values) {

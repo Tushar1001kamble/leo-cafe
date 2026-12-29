@@ -1,8 +1,9 @@
+import { getConnections } from '@/lib/connections';
 import { report, unsubscribe } from '@/lib/messages';
 import { hmac, safeEqual } from '@/lib/request';
 
 export async function POST(req: Request) {
-  const raw = await req.text(), secret = process.env.RESEND_WEBHOOK_SECRET;
+  const raw = await req.text(), secret = (await getConnections()).RESEND_WEBHOOK_SECRET;
   const id = req.headers.get('svix-id') ?? '', time = req.headers.get('svix-timestamp') ?? '';
   if (!secret || Math.abs(Date.now() / 1000 - Number(time)) > 300) return new Response('Not allowed', { status: 401 });
   const want = hmac(Buffer.from(secret.replace(/^whsec_/, ''), 'base64'), `${id}.${time}.${raw}`).digest('base64');

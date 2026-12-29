@@ -24,3 +24,15 @@ test('campaign form', () => {
   for (const bad of [{ send_time: '09:59' }, { send_time: '19:31' }, { message: '{{phone}}' }, { weekday: '' }, { kind: 'festival', end_date: '2027-01-02', enabled: 'on' }, { end_date: '2026-01-01' }, { start_date: '2027-02-30' }])
     expect(campaignSchema.safeParse({ ...base, ...bad }).success, JSON.stringify(bad)).toBe(false);
 });
+
+test('connection keys and the website address are checked, and blanks are allowed', async () => {
+  const { settingsSchema, whatsappSchema, emailSchema } = await import('@/lib/validate');
+  expect(whatsappSchema.safeParse({}).success).toBe(true);
+  expect(whatsappSchema.safeParse({ WHATSAPP_PHONE_NUMBER_ID: '+91 98765 43210' }).success).toBe(false);
+  expect(whatsappSchema.safeParse({ WHATSAPP_PHONE_NUMBER_ID: '123/../9' }).success).toBe(false);
+  expect(emailSchema.safeParse({ EMAIL_FROM: 'Leo Cafe <a@leo.in>' }).success).toBe(true);
+  expect(emailSchema.safeParse({ EMAIL_FROM: 'Leo\r\nBcc: x <a@leo.in>' }).success).toBe(false);
+  const url = (v: string) => settingsSchema.shape.site_url.safeParse(v);
+  expect(url('https://Leo-Cafe-nu.vercel.app/').data).toBe('https://leo-cafe-nu.vercel.app');
+  for (const bad of ['http://a.in', 'https://a.in/offer', 'leo', 'https://localhost']) expect(url(bad).success, bad).toBe(false);
+});

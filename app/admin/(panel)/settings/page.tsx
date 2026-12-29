@@ -1,10 +1,10 @@
 import type { Metadata } from 'next';
+import Link from 'next/link';
 import { ActionForm, PhotoInput } from '@/components/admin';
 import { requireMember } from '@/lib/auth';
 import { DAYS } from '@/lib/format';
-import { emailReady, whatsappReady } from '@/lib/messages';
-import { photoUrl, type Hours, type Photos } from '@/lib/site';
-import { addMember, removeMember, saveHours, savePhoto, saveSettings } from '../../actions';
+import { photoUrl, siteUrl, type Hours, type Photos } from '@/lib/site';
+import { addMember, changePassword, removeMember, saveHours, savePhoto, saveSettings } from '../../actions';
 
 export const metadata: Metadata = { title: 'Settings' };
 const Field = ({ name, label, hint, ...rest }: { name: string; label: string; hint?: string } & React.InputHTMLAttributes<HTMLInputElement>) =>
@@ -13,6 +13,7 @@ const Field = ({ name, label, hint, ...rest }: { name: string; label: string; hi
 export default async function Settings() {
   const { db, member } = await requireMember();
   const [{ data: s }, { data: team }] = await Promise.all([db.from('settings').select('*').single(), db.from('admin_users').select('user_id, email, role').order('created_at')]);
+  const address = await siteUrl();
   if (!s) throw new Error('Settings could not be loaded');
   const hours = s.hours as Hours, photos = s.photos as Photos;
   const Slot = ({ slot, title, path }: { slot: string; title: string; path?: string }) => <div className="space-y-3"><h3 className="text-xl">{title}</h3>
@@ -28,9 +29,10 @@ export default async function Settings() {
           <Field name="min_order" label="Minimum order (₹)" type="number" min={0} step="0.01" required defaultValue={s.min_order} hint="0 for none" /></div></section>
         <section><h2>Messages</h2>
           <label className="flex items-start gap-3"><input type="checkbox" className="check" name="test_mode" defaultChecked={s.test_mode} /><span>Test mode<span className="hint block">Messages are logged but never sent. Untick to go live.</span></span></label>
-          <p className="mt-4">WhatsApp: <strong>{whatsappReady() ? 'keys added' : 'not connected'}</strong>. Email: <strong>{emailReady() ? 'keys added' : 'not connected'}</strong>.</p>
+          <p className="mt-4"><Link className="link" href="/admin/connections">Connect WhatsApp and email</Link></p>
           <div className="mt-5 max-w-xs"><Field name="weekly_cap" label="Most offers per customer each week" type="number" min={1} max={7} required defaultValue={s.weekly_cap} hint="Birthday messages are always sent." /></div></section>
         <section><h2>Cafe details</h2><div className="space-y-5">
+          <Field name="site_url" label="Website address" type="url" defaultValue={s.site_url} placeholder={address} hint="The QR code and email links open this address. If you change it, print new cards." />
           <div><label className="label" htmlFor="address">Address</label><textarea className="input" id="address" name="address" rows={2} maxLength={300} defaultValue={s.address} /></div>
           <div className="grid gap-5 sm:grid-cols-2">
             <Field name="phone" label="Phone" type="tel" defaultValue={s.phone} /><Field name="whatsapp" label="WhatsApp number for customers" type="tel" defaultValue={s.whatsapp && `+${s.whatsapp}`} />
@@ -53,6 +55,8 @@ export default async function Settings() {
         <h3 className="mb-3 text-xl">Add someone</h3><ActionForm action={addMember} submit="Add to team" reset><div className="grid gap-5 sm:grid-cols-2">
           <Field name="email" id="staff-email" label="Email" type="email" required autoComplete="off" /><Field name="password" label="Password" type="password" minLength={10} required autoComplete="new-password" hint="At least 10 characters" />
           <div><label className="label" htmlFor="role">Role</label><select className="input" id="role" name="role" defaultValue="staff"><option value="staff">Staff: coupons only</option><option value="owner">Owner: everything</option></select></div></div></ActionForm></section>
+      <section><h2>Your password</h2><ActionForm action={changePassword} submit="Change password" reset><div className="grid gap-5 sm:grid-cols-2">
+        <Field name="current" label="Current password" type="password" required autoComplete="current-password" /><Field name="password" id="new-password" label="New password" type="password" minLength={10} required autoComplete="new-password" hint="At least 10 characters" /></div></ActionForm></section>
     </div>
   );
 }

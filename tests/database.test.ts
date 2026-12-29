@@ -228,3 +228,32 @@ test('birthdays always arrive, and weekly offers hold back for them', async () =
   await setClock('2028-01-02 10:00');
   expect(await enqueue()).toBe(1);
 });
+
+test('nobody but the server can read keys or use the setup functions', async () => {
+  await q("select public.set_connection('WHATSAPP_TOKEN', 'secret-token')");
+  for (const who of [anon(), staff, owner]) for (const [f, args] of Object.entries({ get_connections: {}, set_connection: { p_name: 'WHATSAPP_TOKEN', p_value: 'x' },
+    setup_open: { p_code: 'x' }, finish_setup: { p_code: 'x', p_user: '00000000-0000-0000-0000-000000000000', p_email: 'x' } }))
+    expect((await who.rpc(f, args)).error, f).toMatchObject({ code: '42501' });
+  expect((await service.rpc('get_connections')).data).toEqual({ WHATSAPP_TOKEN: 'secret-token' });
+  expect((await q("select secret from vault.secrets where name = 'conn_WHATSAPP_TOKEN'"))[0].secret).not.toContain('secret-token');
+  expect((await service.rpc('set_connection', { p_name: 'cron_secret', p_value: 'x' })).error).toBeTruthy();
+});
+
+test('the setup code makes one owner, once, and only while there is none', async () => {
+  const code = (hash = 'good', when = '1 day') => q("insert into private.setup_code (hash, expires_at) values (encode(sha256(convert_to($1, 'UTF8')), 'hex'), now() + $2::interval) on conflict (id) do update set hash = excluded.hash, expires_at = excluded.expires_at", hash, when);
+  const open = async (c: string) => (await q('select public.setup_open($1) as o', c))[0].o;
+  const team = await q('select * from public.admin_users');
+  await code(); expect(await open('good')).toBe(false); // an owner exists
+  await q('delete from public.admin_users');
+  try {
+    expect(await open('good')).toBe(true); expect(await open('bad')).toBe(false); expect(await open('')).toBe(false);
+    await code('good', '-1 day'); expect(await open('good')).toBe(false); await code();
+    const [a, b] = team.map(t => t.user_id);
+    const done = await Promise.all([a, b].map(u => service.rpc('finish_setup', { p_code: 'good', p_user: u, p_email: 'o@example.com' })));
+    expect(done.map(d => d.data).sort()).toEqual([false, true]);
+    expect(await q('select role from public.admin_users')).toEqual([{ role: 'owner' }]); expect(await open('good')).toBe(false);
+  } finally {
+    await q('delete from public.admin_users'); await q('delete from private.setup_code');
+    for (const t of team) await q('insert into public.admin_users (user_id, email, role) values ($1, $2, $3)', t.user_id, t.email, t.role);
+  }
+});

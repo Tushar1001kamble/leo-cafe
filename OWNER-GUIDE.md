@@ -10,6 +10,12 @@ Sign in at **your-address/admin**. It works on a phone.
 
 **Print the QR card.** QR code > Download PDF. Print at A6 and put one on each table. If you change the discount, print new cards.
 
+**Website address.** Settings > Website address. The QR code opens this address, so check it before printing.
+
+**Connect WhatsApp.** Connections > paste the keys from Meta > Save > Set up and check. Then use **Send yourself a test**.
+
+**Change your password.** Settings > Your password.
+
 **Birthday offers.** Campaigns > Birthday. Set the discount and message, then switch it on. Customers who agreed to offers get it on their birthday each year.
 
 **Weekly and monthly offers.** Campaigns > Friday offer or Monthly offer. Choose the day, time and discount, then switch it on.

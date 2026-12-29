@@ -23,6 +23,8 @@ export async function reset() {
   await q("delete from public.campaigns where name like 'T:%'");
   await q('update public.campaigns set enabled = false');
   await q('delete from public.rate_limits');
+  await q("delete from vault.secrets where name like 'conn\\_%'");
+  await q("update public.settings set site_url = ''");
   await q('update public.settings set test_mode = false, weekly_cap = 1, discount_percent = 25, coupon_days = 30');
 }
 export async function login(role: 'owner' | 'staff') {

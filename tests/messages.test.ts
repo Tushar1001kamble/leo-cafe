@@ -10,7 +10,7 @@ let calls: Call[] = [], n = 0;
 let reply: (c: Call) => [number, unknown];
 const server = createServer((req, res) => {
   let s = ''; req.on('data', d => (s += d)).on('end', () => {
-    const c = { url: req.url!, body: JSON.parse(s), headers: req.headers }; calls.push(c);
+    const c = { url: req.url!, body: s ? JSON.parse(s) : null, headers: req.headers }; calls.push(c);
     const [code, body] = reply(c); res.writeHead(code, { 'content-type': 'application/json' }).end(JSON.stringify(body));
   });
 });
@@ -121,4 +121,45 @@ test('the cron address and the Meta check need their secrets', async () => {
   expect((await cron.POST(new Request('http://x', { method: 'POST', headers: { authorization: 'Bearer cron' } }))).status).toBe(200);
   const get = (t: string) => wa.GET(new Request(`http://x/?hub.mode=subscribe&hub.verify_token=${t}&hub.challenge=42`));
   expect((await get('no')).status).toBe(403); expect(await (await get('verify')).text()).toBe('42');
+});
+
+const save = (k: string, v: string) => q('select public.set_connection($1, $2)', k, v);
+
+test('keys saved in the admin panel are used before the server ones, and removing them goes back', async () => {
+  await save('WHATSAPP_PHONE_NUMBER_ID', '999888'); await save('WHATSAPP_TOKEN', 'saved-token'); await save('WHATSAPP_APP_SECRET', 'saved-secret');
+  await customer(); await dispatch();
+  expect(calls[0].url).toBe('/999888/messages'); expect(calls[0].headers.authorization).toBe('Bearer saved-token');
+  expect(await hook({ entry: [] })).toBe(401); expect(await hook({ entry: [] }, 'saved-secret')).toBe(200);
+  await save('WHATSAPP_PHONE_NUMBER_ID', ''); await customer(); await dispatch();
+  expect(calls[1].url).toBe('/123/messages');
+});
+
+test('email links use the website address from Settings', async () => {
+  process.env.WHATSAPP_TOKEN = ''; await q("update public.settings set site_url = 'https://real.example'");
+  await customer({ email: 'a@example.com' }); await dispatch();
+  expect(calls[0].body.html).toContain('https://real.example/unsubscribe/'); expect(calls[0].body.html).not.toContain('leo.example/');
+});
+
+test('the WhatsApp setup creates only missing templates and connects the webhook', async () => {
+  const { setUpWhatsApp } = await import('@/lib/connections');
+  const c = { WHATSAPP_TOKEN: 'tok', WHATSAPP_PHONE_NUMBER_ID: '123', WHATSAPP_BUSINESS_ID: '456', WHATSAPP_APP_ID: '789', WHATSAPP_APP_SECRET: 'sec', WHATSAPP_VERIFY_TOKEN: 'v' };
+  reply = x => x.url.startsWith('/456/message_templates?') ? [200, { data: [{ name: 'leo_welcome', status: 'APPROVED', language: 'en' }, { name: 'leo_offer', status: 'APPROVED', language: 'hi' }] }]
+    : x.url === '/456/message_templates' ? [200, { id: '1', status: 'PENDING' }] : x.url.startsWith('/123?') ? [200, { verified_name: 'Leo Cafe', display_phone_number: '+91 1' }] : [200, { success: true }];
+  const steps = await setUpWhatsApp(c, 'https://real.example');
+  expect(steps.map(s => s.ok)).toEqual([true, true, true]); expect(steps[1].note).toBe('leo_welcome: approved, leo_offer: pending');
+  const made = calls.filter(x => x.url === '/456/message_templates'); expect(made).toHaveLength(1);
+  expect(made[0].body).toMatchObject({ name: 'leo_offer', language: 'en', category: 'MARKETING' }); expect(made[0].body.components[0].example.body_text[0]).toHaveLength(4);
+  const sub = calls.find(x => x.url === '/789/subscriptions')!;
+  expect(sub.body).toMatchObject({ object: 'whatsapp_business_account', callback_url: 'https://real.example/api/webhooks/whatsapp', verify_token: 'v', fields: ['messages'] });
+  expect(sub.headers.authorization).toBe('Bearer 789|sec'); expect(calls.some(x => x.url === '/456/subscribed_apps')).toBe(true);
+  reply = () => [401, { error: { code: 190, message: 'Token expired' } }];
+  expect((await setUpWhatsApp({ ...c, WHATSAPP_APP_ID: undefined }, 'https://x.example')).map(s => s.note)).toEqual(['Token expired', 'Token expired', 'Add the App ID first.']);
+});
+
+test('a sample goes out in test mode without touching customers', async () => {
+  await q('update public.settings set test_mode = true'); await customer();
+  const { sendSample } = await import('@/lib/messages');
+  expect(await sendSample({ phone: '919812345678' })).toHaveProperty('id');
+  expect(calls).toHaveLength(1); expect(calls[0].body).toMatchObject({ to: '919812345678', template: { name: 'leo_welcome' } });
+  expect(await rows()).toMatchObject([{ status: 'queued' }]);
 });

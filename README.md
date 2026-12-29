@@ -33,13 +33,25 @@ You need accounts at GitHub, Supabase and Vercel. Do steps 1 to 4 first. The sit
    npm run create-owner -- you@example.com "a long password"
    ```
 
+   Without a terminal, make a one-time link instead. Run this in the SQL Editor and open `https://your-address/admin/setup?code=` followed by the result:
+
+   ```sql
+   with c as (select encode(extensions.gen_random_bytes(24), 'hex') as code),
+   saved as (insert into private.setup_code (hash, expires_at)
+     select encode(sha256(convert_to(code, 'UTF8')), 'hex'), now() + interval '7 days' from c
+     on conflict (id) do update set hash = excluded.hash, expires_at = excluded.expires_at)
+   select code from c;
+   ```
+
+   It works only while there is no owner.
+
 To try it on your computer, run `npm run dev` and open http://localhost:3000.
 
 ### 2. Vercel (website)
 
 1. Put this folder in a private GitHub repository. `.env.local` is left out automatically.
 2. In Vercel, choose **Add New > Project** and pick the repository.
-3. Before deploying, add every key from `.env.local` under **Environment Variables**. Set `SITE_URL` to your real address, for example `https://leocafe.in`.
+3. Before deploying, add every key from `.env.local` under **Environment Variables**. Set `SITE_URL` to your real address, for example `https://leocafe.in`. You can change it later in the admin panel under **Settings > Website address**.
 4. Deploy. After changing any key later, deploy again.
 
 Vercel's free plan is for personal use only, so a cafe needs a paid plan.
@@ -61,27 +73,21 @@ Sign in at `/admin`. Add the address, opening hours, photos and your story in **
 
 ### 5. WhatsApp
 
-1. At developers.facebook.com, create a Business app and add **WhatsApp**. Add the cafe's number. A number used in the normal WhatsApp app cannot be used here at the same time unless Meta offers you coexistence.
-2. In WhatsApp Manager, create these two templates. Category **Marketing**, language **English**, names and text exactly as shown:
+1. At developers.facebook.com, create a Business app and add **WhatsApp**. Add the cafe's number and a payment method: Meta charges for each marketing message. A number used in the normal WhatsApp app cannot be used here at the same time unless Meta offers you coexistence.
+2. In Meta Business Settings, create a **System user**, give it the app and the WhatsApp account, and make a permanent token with `whatsapp_business_messaging` and `whatsapp_business_management`.
+3. In the admin panel, open **Connections**, paste the IDs, App Secret and token, and save.
+4. Press **Set up and check**. It sends the two templates (`leo_welcome` and `leo_offer`) to Meta and connects STOP replies and delivery reports. Press it again later to see whether Meta has approved them.
 
-   `leo_welcome`
-   > Hi {{1}}, welcome to Leo Cafe! Here is {{2}} for your visit. Show code {{3}} at the counter before {{4}}. Reply STOP to stop our offers.
+If a step fails, it shows Meta's reason. You can also do it by hand in Meta: the template texts are in `lib/connections.ts`, and the webhook is `https://your-address/api/webhooks/whatsapp`, subscribed to **messages**.
 
-   `leo_offer`
-   > Hi {{1}}, here is an offer from Leo Cafe. {{2}} Show code {{3}} at the counter before {{4}}. Reply STOP to stop these messages.
+### 6. Email (optional)
 
-   Meta asks for sample values. Use, for example: `Asha`, `25% off` (or `Enjoy 20% off on cold drinks.`), `LEO-7K4P`, `30 Jan 2027`. Meta decides whether to approve them, usually within a day. If the language you picked has another code, such as `en_US`, put it in `WHATSAPP_TEMPLATE_LANG`.
-3. Create a **System user** in Meta Business Settings with the `whatsapp_business_messaging` permission and make a permanent token. Put it in `WHATSAPP_TOKEN`. Put the phone number ID (not the phone number) in `WHATSAPP_PHONE_NUMBER_ID`, and the App Secret in `WHATSAPP_APP_SECRET`.
-4. Make up a random text for `WHATSAPP_VERIFY_TOKEN` and deploy again.
-5. In the Meta app, open **WhatsApp > Configuration**. Set the webhook to `https://your-address/api/webhooks/whatsapp` with the same verify token, then subscribe to **messages**. STOP replies and delivery reports need this.
-
-Meta charges for each marketing message, so add a payment method and check their price for India.
-
-### 6. Email
+Resend sends to customers only from a domain you own, so a free `vercel.app` address is not enough.
 
 1. At resend.com, add your domain and the DNS records it shows you.
-2. Put an API key in `RESEND_API_KEY` and your sender in `EMAIL_FROM`.
-3. Under **Webhooks**, add `https://your-address/api/webhooks/resend` with the events delivered, bounced, failed and complained. Put its signing secret in `RESEND_WEBHOOK_SECRET`.
+2. In **Connections**, add the sender, the API key and the signing secret of the webhook shown there.
+
+Keys saved in the admin panel are encrypted in Supabase Vault and are never shown again. They are used before the environment variables in `.env.example`, which still work.
 
 ### 7. Go live
 

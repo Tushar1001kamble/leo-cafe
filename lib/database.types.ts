@@ -205,14 +205,14 @@ isOneToOne: false
                   ]
                 },"settings": {
                   Row: {
-                    "address": string,"coupon_days": number,"discount_percent": number,"email": string,"facebook": string,"hours": NonNullable<Json>,"id": number,"instagram": string,"min_order": number,"phone": string,"photos": NonNullable<Json>,"story": string,"test_mode": boolean,"weekly_cap": number,"whatsapp": string
+                    "address": string,"coupon_days": number,"discount_percent": number,"email": string,"facebook": string,"hours": NonNullable<Json>,"id": number,"instagram": string,"min_order": number,"phone": string,"photos": NonNullable<Json>,"site_url": string,"story": string,"test_mode": boolean,"weekly_cap": number,"whatsapp": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "address"?: string,"coupon_days"?: number,"discount_percent"?: number,"email"?: string,"facebook"?: string,"hours"?: NonNullable<Json>,"id"?: number,"instagram"?: string,"min_order"?: number,"phone"?: string,"photos"?: NonNullable<Json>,"story"?: string,"test_mode"?: boolean,"weekly_cap"?: number,"whatsapp"?: string
+                    "address"?: string,"coupon_days"?: number,"discount_percent"?: number,"email"?: string,"facebook"?: string,"hours"?: NonNullable<Json>,"id"?: number,"instagram"?: string,"min_order"?: number,"phone"?: string,"photos"?: NonNullable<Json>,"site_url"?: string,"story"?: string,"test_mode"?: boolean,"weekly_cap"?: number,"whatsapp"?: string
                   }
                   Update: {
-                    "address"?: string,"coupon_days"?: number,"discount_percent"?: number,"email"?: string,"facebook"?: string,"hours"?: NonNullable<Json>,"id"?: number,"instagram"?: string,"min_order"?: number,"phone"?: string,"photos"?: NonNullable<Json>,"story"?: string,"test_mode"?: boolean,"weekly_cap"?: number,"whatsapp"?: string
+                    "address"?: string,"coupon_days"?: number,"discount_percent"?: number,"email"?: string,"facebook"?: string,"hours"?: NonNullable<Json>,"id"?: number,"instagram"?: string,"min_order"?: number,"phone"?: string,"photos"?: NonNullable<Json>,"site_url"?: string,"story"?: string,"test_mode"?: boolean,"weekly_cap"?: number,"whatsapp"?: string
                   }
                   Relationships: [
                     
@@ -264,6 +264,12 @@ isOneToOne: false
 "fail_message":
 { Args: { "p_error": string,"p_id": string }; Returns: undefined
                            },
+"finish_setup":
+{ Args: { "p_code": string,"p_email": string,"p_user": string }; Returns: boolean
+                           },
+"get_connections":
+{ Args: Record<PropertyKey, never>; Returns: Json
+                           },
 "hit_rate_limit":
 { Args: { "p_key": string,"p_max": number,"p_seconds": number }; Returns: boolean
                            },
@@ -282,8 +288,14 @@ isOneToOne: false
 "redeem_coupon":
 { Args: { "p_code": string }; Returns: Json
                            },
+"set_connection":
+{ Args: { "p_name": string,"p_value": string }; Returns: undefined
+                           },
 "set_consent":
 { Args: { "p_customer": string,"p_granted": boolean,"p_source": string,"p_wording": string }; Returns: undefined
+                           },
+"setup_open":
+{ Args: { "p_code": string }; Returns: boolean
                            },
 "take_messages":
 { Args: { "p_limit": number }; Returns: {

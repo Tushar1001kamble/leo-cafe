@@ -85,6 +85,7 @@ export const settingsSchema = z.object({
   coupon_days: z.coerce.number().int().min(1, 'Validity must be 1 to 365 days.').max(365, 'Validity must be 1 to 365 days.'),
   min_order: z.coerce.number().min(0, 'Minimum order cannot be negative.').max(99999),
   weekly_cap: z.coerce.number().int().min(1, 'The weekly limit must be 1 to 7.').max(7, 'The weekly limit must be 1 to 7.'),
+  site_url: z.string().trim().toLowerCase().transform(v => v.replace(/\/+$/, '')).refine(v => !v || /^https:\/\/[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(v), 'The website address should look like https://leo-cafe-nu.vercel.app').default(''),
   test_mode: on, address: optional(300), phone: optional(30), email, instagram: link, facebook: link, story: optional(3000),
   whatsapp: z.string().trim().transform((v, ctx) => {
     if (!v) return '';
@@ -99,5 +100,18 @@ export const hoursSchema = z.array(z.object({ open: time, close: time, closed: z
 export const staffSchema = z.object({
   email: z.string().trim().toLowerCase().pipe(z.email('Check the email address.')),
   password: z.string().min(10, 'Use at least 10 characters.').max(72), role: z.enum(['owner', 'staff']),
+});
+export const passwordSchema = z.object({ current: z.string().min(1, 'Enter your current password.').max(200), password: staffSchema.shape.password });
+
+const key = (label: string, ok: RegExp) => z.string().trim().max(1000).refine(v => !v || ok.test(v), `${label} does not look right. Copy it again.`).default('');
+/** Blank means "keep what is saved". */
+export const whatsappSchema = z.object({
+  WHATSAPP_PHONE_NUMBER_ID: key('The phone number ID', /^\d{6,25}$/), WHATSAPP_BUSINESS_ID: key('The Business Account ID', /^\d{6,25}$/),
+  WHATSAPP_APP_ID: key('The App ID', /^\d{6,25}$/), WHATSAPP_APP_SECRET: key('The App Secret', /^[0-9a-f]{32}$/i),
+  WHATSAPP_TOKEN: key('The access token', /^[\w|-]{20,}$/), WHATSAPP_TEMPLATE_LANG: key('The language code', /^[a-z]{2,3}(_[A-Z]{2})?$/),
+});
+export const emailSchema = z.object({
+  EMAIL_FROM: key('The sender', /^([^<>\r\n]+<[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+>|[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+)$/),
+  RESEND_API_KEY: key('The API key', /^re_\w+$/), RESEND_WEBHOOK_SECRET: key('The signing secret', /^whsec_[\w+/=]+$/),
 });
 export const firstError = (e: z.ZodError) => e.issues[0]?.message ?? 'Please check the form.';

@@ -6,7 +6,7 @@ import { signOut } from '../actions';
 
 export const metadata: Metadata = { title: { default: 'Admin', template: '%s · Leo Cafe admin' }, robots: { index: false } };
 const owner: [string, string][] = [['/admin', 'Dashboard'], ['/admin/coupons', 'Coupons'], ['/admin/products', 'Products'], ['/admin/customers', 'Customers'],
-  ['/admin/campaigns', 'Campaigns'], ['/admin/messages', 'Messages'], ['/admin/qr', 'QR code'], ['/admin/settings', 'Settings']];
+  ['/admin/campaigns', 'Campaigns'], ['/admin/messages', 'Messages'], ['/admin/qr', 'QR code'], ['/admin/connections', 'Connections'], ['/admin/settings', 'Settings']];
 
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
   const { member } = await requireMember('staff');
