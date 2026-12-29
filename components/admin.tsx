@@ -48,12 +48,17 @@ export function Toggle({ action, id, on, label, field }: { action: Action; id: s
 
 export function AdminNav({ links }: { links: [string, string][] }) {
   const path = usePathname();
+  const [open, setOpen] = useState(false);
+  const isHere = (href: string) => (href === '/admin' ? path === href : path.startsWith(href));
+  const many = links.length > 1; // staff have a single page, so they need no menu
   return (
-    <nav aria-label="Admin" className="flex gap-1 overflow-x-auto px-4 pb-3 lg:flex-col lg:px-0 lg:pb-0">
-      {links.map(([href, label]) => {
-        const here = href === '/admin' ? path === href : path.startsWith(href);
-        return <Link key={href} href={href} aria-current={here ? 'page' : undefined} className="flex min-h-11 shrink-0 items-center rounded-xl px-4 hover:bg-cream/10 aria-[current=page]:bg-cream aria-[current=page]:text-espresso">{label}</Link>;
-      })}
+    <nav aria-label="Admin" className="px-4 pb-3 lg:px-0 lg:pb-0">
+      {many && <button type="button" aria-expanded={open} aria-controls="admin-links" onClick={() => setOpen(!open)} className="flex min-h-12 w-full items-center justify-between rounded-xl bg-cream/10 px-4 lg:hidden">
+        <span className="font-medium">{links.find(([href]) => isHere(href))?.[1] ?? 'Pages'}</span><span>{open ? 'Close' : 'All pages'}</span></button>}
+      <div id="admin-links" className={`${many && !open ? 'hidden' : 'grid'} mt-2 grid-cols-2 gap-1 lg:mt-0 lg:flex lg:flex-col`}>
+        {links.map(([href, label]) => (
+          <Link key={href} href={href} onClick={() => setOpen(false)} aria-current={isHere(href) ? 'page' : undefined} className="flex min-h-12 items-center rounded-xl px-4 hover:bg-cream/10 aria-[current=page]:bg-cream aria-[current=page]:text-espresso lg:min-h-11">{label}</Link>))}
+      </div>
     </nav>
   );
 }

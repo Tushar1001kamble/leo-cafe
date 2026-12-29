@@ -19,7 +19,7 @@ export default async function Home() {
       </section>
 
       {best.length > 0 && <section className="wrap py-20">
-        <div className="mb-8 flex flex-wrap items-end justify-between gap-4"><h2 className="text-4xl sm:text-5xl">Best sellers</h2><Link href="/menu" className="link">See everything we make</Link></div>
+        <div className="mb-8 flex flex-wrap items-end justify-between gap-4"><h2 className="text-4xl sm:text-5xl">Best sellers</h2><Link href="/menu" className="link-tap">See everything we make</Link></div>
         <div className="grid gap-x-6 gap-y-10 sm:grid-cols-2 lg:grid-cols-4">{best.map(b => <ProductCard key={b.p.id} {...b} />)}</div>
       </section>}
 
@@ -39,14 +39,14 @@ export default async function Home() {
         <div>
           <h2 className="text-4xl sm:text-5xl">Our story</h2>
           <div className="mt-5 line-clamp-6 max-w-prose whitespace-pre-line text-lg">{s.story || <Todo>Placeholder: write a few lines about the cafe in Admin</Todo>}</div>
-          <Link href="/about" className="link mt-6 inline-block">More about us</Link>
+          <Link href="/about" className="link-tap mt-4">More about us</Link>
         </div>
       </section>
 
       <section className="border-t border-line">
         <div className="wrap grid gap-12 py-20 sm:grid-cols-2">
           <div><h2 className="mb-5 text-3xl">Opening hours</h2><HoursTable hours={s.hours} /></div>
-          <div><h2 className="mb-5 text-3xl">Find us</h2><p className="text-lg">{s.address || <Todo>Placeholder: add the address in Admin</Todo>}</p><Link href="/contact" className="link mt-5 inline-block">Map and contact</Link></div>
+          <div><h2 className="mb-5 text-3xl">Find us</h2><p className="text-lg">{s.address || <Todo>Placeholder: add the address in Admin</Todo>}</p><Link href="/contact" className="link-tap mt-3">Map and contact</Link></div>
         </div>
       </section>
     </>

@@ -21,7 +21,7 @@ export default async function SiteLayout({ children }: { children: React.ReactNo
             <p>{s.phone ? <a className="hover:underline" href={`tel:${s.phone.replace(/[^\d+]/g, '')}`}>{s.phone}</a> : <Todo>Placeholder: phone</Todo>}</p>
             {s.email && <p><a className="hover:underline" href={`mailto:${s.email}`}>{s.email}</a></p>}
           </address>
-          <nav aria-label="Footer" className="flex flex-col items-start [&>a]:py-1.5 [&>a:hover]:underline">
+          <nav aria-label="Footer" className="flex flex-col items-start [&>a]:py-2 [&>a:hover]:underline">
             <Link href="/menu">Menu</Link><Link href="/offer">Welcome offer</Link><Link href="/privacy">Privacy policy</Link>
             {s.instagram && <a href={s.instagram} rel="noopener">Instagram</a>}{s.facebook && <a href={s.facebook} rel="noopener">Facebook</a>}
           </nav>

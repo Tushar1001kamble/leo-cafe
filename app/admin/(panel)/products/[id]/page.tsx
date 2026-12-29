@@ -15,7 +15,7 @@ export default async function EditProduct({ params }: { params: Promise<{ id: st
   if (id !== 'new' && !p) notFound();
   return (
     <div className="max-w-xl">
-      <Link className="link" href="/admin/products">All products</Link>
+      <Link className="link-tap" href="/admin/products">All products</Link>
       <h1 className="mb-7 mt-3 text-4xl">{p ? p.name : 'Add product'}</h1>
       <ActionForm action={saveProduct} submit={p ? 'Save product' : 'Add to menu'}>
         {p && <input type="hidden" name="id" value={p.id} />}

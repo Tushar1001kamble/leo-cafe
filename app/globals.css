@@ -33,6 +33,8 @@
   .btn-quiet { @apply inline-flex min-h-12 items-center justify-center gap-2 rounded-full border border-espresso/25 px-7 font-medium transition-colors hover:border-espresso hover:bg-espresso/5 disabled:opacity-55; }
   .btn-sm { @apply min-h-11 px-5 text-base; }
   .link { @apply font-medium underline decoration-terracotta decoration-2 underline-offset-4 hover:text-terracotta; }
+  /* A link standing on its own, tall enough for a thumb. */
+  .link-tap { @apply inline-flex min-h-11 items-center font-medium underline decoration-terracotta decoration-2 underline-offset-4 hover:text-terracotta; }
   .label { @apply mb-1.5 block font-medium; }
   .hint { @apply mt-1 text-sm text-mocha; }
   .input { @apply block min-h-12 w-full rounded-xl border border-[#a08c7b] bg-paper px-4 py-2.5 text-base text-espresso placeholder:text-mocha/75; }
