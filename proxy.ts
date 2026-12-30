@@ -15,7 +15,7 @@ export async function proxy(request: NextRequest) {
     },
   });
   const { data: { user } } = await db.auth.getUser();
-  if (!user && !['/admin/login', '/admin/setup'].includes(request.nextUrl.pathname)) return NextResponse.redirect(new URL('/admin/login', request.url));
+  if (!user && !['/admin/login', '/admin/setup', '/admin/forgot', '/admin/reset'].includes(request.nextUrl.pathname)) return NextResponse.redirect(new URL('/admin/login', request.url));
   response.headers.set('Cache-Control', 'private, no-store');
   response.headers.set('X-Robots-Tag', 'noindex');
   return response;

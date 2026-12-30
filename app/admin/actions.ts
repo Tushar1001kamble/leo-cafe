@@ -2,15 +2,17 @@
 import { randomUUID } from 'node:crypto';
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
+import { after } from 'next/server';
 import type { z } from 'zod';
 import type { Result } from '@/components/admin';
 import { getMember, requireMember } from '@/lib/auth';
-import { getConnections, gmail, setConnection, setUpWhatsApp, type ConnectionName, type Step } from '@/lib/connections';
+import { emailReady, getConnections, gmail, setConnection, setUpWhatsApp, type ConnectionName, type Step } from '@/lib/connections';
 import { today } from '@/lib/format';
-import { sendSample } from '@/lib/messages';
-import { tooMany } from '@/lib/request';
+import { sendReset, sendSample } from '@/lib/messages';
+import { hmac, tooMany } from '@/lib/request';
+import { env } from '@/lib/env';
 import { siteUrl, type Photos } from '@/lib/site';
-import { serviceDb, userDb } from '@/lib/supabase';
+import { publicDb, serviceDb, userDb } from '@/lib/supabase';
 import { campaignSchema, emailSchema, gmailSchema, firstError, hoursSchema, normaliseCode, normalisePhone, passwordSchema, productSchema, settingsSchema, staffSchema, whatsappSchema } from '@/lib/validate';
 
 type Db = Awaited<ReturnType<typeof userDb>>;
@@ -64,6 +66,37 @@ export async function createFirstOwner(_: Result, form: FormData): Promise<Resul
   if (done.error || !done.data) { await db.auth.admin.deleteUser(data.user.id); return done.error ? oops(done.error) : closed; }
   const { error: e } = await (await userDb()).auth.signInWithPassword(m.data);
   redirect(e ? '/admin/login' : '/admin');
+}
+export async function forgotPassword(_: Result, form: FormData): Promise<Result> {
+  if (await tooMany('forgot', 5, 3600)) return { error: 'Too many tries. Wait an hour and try again.' };
+  const email = staffSchema.shape.email.safeParse(form.get('email'));
+  if (!email.success) return { error: firstError(email.error) };
+  if (!emailReady(await getConnections())) return { error: 'This site cannot send email yet, so ask whoever looks after the website.' };
+  // Runs after the reply, so neither the wording nor the wait shows whether this address has a login.
+  after(async () => {
+    try {
+      const key = `forgot-to:${hmac(env.formSecret, email.data).digest('hex').slice(0, 32)}`;
+      const limit = await serviceDb().rpc('hit_rate_limit', { p_key: key, p_max: 3, p_seconds: 3600 });
+      if (limit.error) throw new Error(limit.error.message);
+      if (!limit.data) await sendReset(email.data);
+    } catch (e) { console.error('Password reset email failed:', (e as Error).message); }
+  });
+  return { ok: 'If that email has a login, a link is on its way. Check your spam folder too.' };
+}
+export async function resetPassword(_: Result, form: FormData): Promise<Result> {
+  if (await tooMany('reset', 10, 900)) return { error: 'Too many tries. Wait 15 minutes and try again.' };
+  const p = staffSchema.shape.password.safeParse(form.get('password'));
+  if (!p.success) return { error: firstError(p.error) };
+  if (p.data !== form.get('repeat')) return { error: 'The two passwords are not the same.' };
+  const session = publicDb(), db = serviceDb(), closed = { error: 'This link has been used or has expired. Ask for a new one.' };
+  const { data, error } = await session.auth.verifyOtp({ token_hash: String(form.get('token')), type: 'recovery' });
+  if (error || !data.user) return closed;
+  const { data: member } = await db.from('admin_users').select('role').eq('user_id', data.user.id).in('role', ['owner', 'staff']).maybeSingle();
+  if (!member) { await session.auth.signOut(); return closed; }
+  const done = await db.auth.admin.updateUserById(data.user.id, { password: p.data });
+  await session.auth.signOut({ scope: 'global' }); // anyone still signed in with the old password is out
+  if (done.error) return { error: 'That password could not be saved. Ask for a new link and try another one.' };
+  redirect('/admin/login?changed=1');
 }
 export async function signOut() {
   const viewer = (await getMember())?.role === 'viewer';

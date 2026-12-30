@@ -39,7 +39,8 @@ async function sendWhatsApp(m: Message, c: Connections): Promise<Outcome> {
   return { error: `WhatsApp: ${metaSays(res.error, res.status)}`.slice(0, 300), retry: res.status === 429 || res.status >= 500 || BUSY.has(res.error.code ?? 0) };
 }
 
-async function sendGmail(id: string, mail: { to: string; subject: string; headers: Record<string, string>; text: string; html: string }, c: Connections): Promise<Outcome> {
+type Mail = { to: string; subject: string; headers?: Record<string, string>; text: string; html: string };
+async function sendGmail(id: string, mail: Mail, c: Connections): Promise<Outcome> {
   const server = gmail(c.GMAIL_USER!, c.GMAIL_APP_PASSWORD!);
   try {
     await server.sendMail({ ...mail, from: { name: 'Leo Cafe', address: c.GMAIL_USER! }, messageId: `<leo-${id}@${c.GMAIL_USER!.split('@')[1]}>` });
@@ -52,6 +53,15 @@ async function sendGmail(id: string, mail: { to: string; subject: string; header
     return e.code === 'EDNS' || /ECONNREFUSED|ENOTFOUND|EAI_AGAIN|Connection timeout|Greeting never received/.test(e.message)
       ? { error: 'Could not reach Gmail', retry: true } : { error: 'Gmail did not answer, so it may or may not have arrived', unsure: true };
   } finally { server.close(); }
+}
+
+/** Uses Resend when a domain is set up there, or else Gmail. */
+async function deliver(id: string, mail: Mail, c: Connections): Promise<Outcome> {
+  if (!resendReady(c)) return sendGmail(id, mail, c);
+  const { data, error } = await new Resend(c.RESEND_API_KEY, process.env.RESEND_API_URL ? { baseUrl: process.env.RESEND_API_URL } : undefined)
+    .emails.send({ ...mail, from: c.EMAIL_FROM! }, { idempotencyKey: `leo-${id}` }); // Resend ignores a repeat of the same key
+  if (!error) return { id: data.id };
+  return { error: `Email: ${error.message}`.slice(0, 300), retry: !error.statusCode || error.statusCode === 429 || error.statusCode >= 500 };
 }
 
 const esc = (s: string) => s.replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
@@ -69,11 +79,7 @@ async function sendEmail(m: Message, c: Connections, address: string, site: stri
 <div style="background:#fffdf8;border:2px dashed #b4532a;border-radius:16px;padding:24px;margin:26px 0;text-align:center"><p style="margin:0;font:600 38px Georgia,serif">${esc(m.code)}</p><p style="margin:10px 0 0">${esc(m.offer)}. Show this at the counter before ${esc(m.expiry)}.</p></div>
 <p style="font-size:13px;line-height:1.6;color:#6b564a">Leo Cafe${address ? `, ${esc(address)}` : ''}<br>You agreed to receive our offers. <a href="${page}" style="color:#6b564a">Unsubscribe</a></p></div></body></html>`,
   };
-  if (!resendReady(c)) return sendGmail(m.id, mail, c);
-  const { data, error } = await new Resend(c.RESEND_API_KEY, process.env.RESEND_API_URL ? { baseUrl: process.env.RESEND_API_URL } : undefined)
-    .emails.send({ ...mail, from: c.EMAIL_FROM! }, { idempotencyKey: `leo-${m.id}` }); // Resend ignores a repeat of the same key
-  if (!error) return { id: data.id };
-  return { error: `Email: ${error.message}`.slice(0, 300), retry: !error.statusCode || error.statusCode === 429 || error.statusCode >= 500 };
+  return deliver(m.id, mail, c);
 }
 
 const WAIT_MINUTES = [2, 10, 30]; // three retries
@@ -118,6 +124,26 @@ export async function sendSample(to: { phone: string } | { email: string }) {
   const m: Message = { id: randomUUID(), channel: 'email', kind: 'welcome', is_test: true, subject: 'Leo Cafe: test message', body: 'This is a test from your admin panel.',
     code: 'LEO-TEST', offer: '25% off', expiry: '31 Dec 2030', attempts: 1, name: 'Leo', phone: '', email: '', unsubscribe_token: randomUUID(), ...to };
   return 'phone' in to ? sendWhatsApp(m, c) : sendEmail(m, c, '', site);
+}
+
+/** Emails a one-time link to someone who has an owner or staff login. Does nothing for any other address. */
+export async function sendReset(email: string) {
+  const db = serviceDb();
+  const { data: member, error } = await db.from('admin_users').select('email').eq('email', email).in('role', ['owner', 'staff']).maybeSingle();
+  if (error) throw new Error(error.message);
+  if (!member) return;
+  const [c, site, link] = await Promise.all([getConnections(), siteUrl(), db.auth.admin.generateLink({ type: 'recovery', email: member.email })]);
+  if (link.error) throw new Error(link.error.message);
+  const url = `${site}/admin/reset?token=${encodeURIComponent(link.data.properties.hashed_token)}`;
+  const r = await deliver(randomUUID(), {
+    to: member.email, subject: 'Choose a new Leo Cafe password',
+    text: `Someone asked to reset the password for your Leo Cafe login.\n\nChoose a new one here: ${url}\n\nThe link works once and for one hour. If you did not ask, ignore this email and your password stays the same.`,
+    html: `<!doctype html><html lang="en"><body style="margin:0;background:#faf5ec;color:#2e1f18;font-family:Arial,sans-serif"><div style="max-width:520px;margin:auto;padding:36px 20px;font-size:17px;line-height:1.6">
+<p style="font:600 28px Georgia,serif;color:#b4532a;margin:0 0 26px">Leo Cafe</p><p>Someone asked to reset the password for your Leo Cafe login.</p>
+<p style="margin:28px 0"><a href="${url}" style="background:#b4532a;color:#fffdf8;padding:14px 26px;border-radius:999px;text-decoration:none">Choose a new password</a></p>
+<p style="font-size:14px;color:#6b564a">The link works once and for one hour. If you did not ask, ignore this email and your password stays the same.</p></div></body></html>`,
+  }, c);
+  if ('error' in r) throw new Error(r.error);
 }
 
 /** A delivery report from WhatsApp or Resend. */

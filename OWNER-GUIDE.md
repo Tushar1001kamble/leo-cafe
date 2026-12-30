@@ -32,4 +32,6 @@ Sign in at **your-address/admin**. It works on a phone.
 
 **If a customer wants their data deleted.** Customers > search > open the name > Delete this customer's data. This cannot be undone.
 
+**If you forget your password.** On the sign-in page, press **Forgot your password?** A link comes by email. This works only after email is connected, so connect it early.
+
 **If messages do not arrive.** Look at Messages > Failed. The reason is written in red. Show it to whoever looks after the website.
